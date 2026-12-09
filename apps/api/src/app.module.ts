@@ -16,6 +16,7 @@ import { FinanceModule } from './modules/finance/finance.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module';
 import { CommsModule } from './modules/comms/comms.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 @Controller()
 class HealthController {
@@ -42,6 +43,7 @@ class HealthController {
     PartnersModule,
     MarketplaceModule,
     CommsModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [
