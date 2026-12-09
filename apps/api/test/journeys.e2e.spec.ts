@@ -90,8 +90,8 @@ describe('M2 + M3 patient → doctor → prescription, with AI', () => {
     expect(flags['Serum Creatinine']).toBe('normal');
   });
 
-  it('doctor cannot read the patient before a care relationship exists', async () => {
-    await request(http).get(`/v1/ai/records/${recordId}/summary`).set(await as('doctor@medtour.demo')).expect(403);
+  it('a doctor without a care relationship or consent cannot read the report', async () => {
+    await request(http).get(`/v1/ai/records/${recordId}/summary`).set(await as('doctor7@medtour.demo')).expect(403);
   });
 
   it('patient books, doctor consults with the Clinical Assistant, signs Rx, patient sees it', async () => {
