@@ -35,6 +35,8 @@ export class AuthGuard implements CanActivate {
     if (!req.user) throw new UnauthorizedException();
 
     const required = this.reflector.getAllAndOverride<Permission[]>(PERMS, [ctx.getHandler(), ctx.getClass()]);
+    // Partner API keys are least-privilege: only routes that declare a permission the key holds.
+    if ((req.user as AuthUser).apiScopes && !required?.length) throw new ForbiddenException('This endpoint is not available to API keys');
     if (required?.length) {
       const user = req.user as AuthUser;
       const granted = user.apiScopes ? new Set(user.apiScopes as Permission[]) : permissionsFor(user.roles);

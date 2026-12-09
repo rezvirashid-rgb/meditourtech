@@ -12,6 +12,10 @@ import { CareModule } from './modules/care/care.module';
 import { DiagnosticsModule } from './modules/diagnostics/diagnostics.module';
 import { AiModule } from './modules/ai/ai.module';
 import { TourismModule } from './modules/tourism/tourism.module';
+import { FinanceModule } from './modules/finance/finance.module';
+import { PartnersModule } from './modules/partners/partners.module';
+import { MarketplaceModule } from './modules/marketplace/marketplace.module';
+import { CommsModule } from './modules/comms/comms.module';
 
 @Controller()
 class HealthController {
@@ -26,7 +30,7 @@ class HealthController {
 @Module({
   imports: [
     ScheduleModule.forRoot(),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: Number(process.env.THROTTLE_LIMIT ?? 300) }]),
     CoreModule,
     AuthModule,
     PatientsModule,
@@ -34,6 +38,10 @@ class HealthController {
     DiagnosticsModule,
     AiModule,
     TourismModule,
+    FinanceModule,
+    PartnersModule,
+    MarketplaceModule,
+    CommsModule,
   ],
   controllers: [HealthController],
   providers: [

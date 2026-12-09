@@ -106,7 +106,7 @@ export class AuthService {
         if (orgType === 'agency') await tx.agency.create({ data: { orgId: org.id } });
         if (orgType === 'diagnostic_centre') await tx.diagnosticCentre.create({ data: { orgId: org.id } });
       }
-      await this.events.emit('user.registered', { userId: u.id, role: input.role }, tx);
+      await this.events.emit('user.registered', { userId: u.id, role: input.role, referralCode: input.referralCode }, tx);
       return u;
     });
     await this.audit.log(user.id, 'user.register', 'User', user.id, { role: input.role });

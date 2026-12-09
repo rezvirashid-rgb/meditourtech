@@ -444,6 +444,7 @@ model TestBooking {
   status        String   @default("booked") // booked | sample_collected | processing | report_ready | cancelled
   referredByDoctorId String?
   priceMinor    Int
+  paymentStatus String   @default("unpaid")
   createdAt     DateTime @default(now())
   centre        DiagnosticCentre @relation(fields: [centreId], references: [id])
   test          DiagnosticTest   @relation(fields: [testId], references: [id])
@@ -694,6 +695,8 @@ model Lead {
   patientUserId String?
   fraudScore   Int      @default(0)
   fraudFlags   String[]
+  caseId       String?
+  assignedToId String?
   createdAt    DateTime @default(now())
   affiliate    Affiliate? @relation(fields: [affiliateId], references: [id])
 

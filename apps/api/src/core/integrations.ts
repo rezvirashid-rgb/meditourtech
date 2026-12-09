@@ -85,7 +85,7 @@ export class IntegrationHub {
       entry('whatsapp', this.whatsapp),
       entry('payment', this.payments),
       entry('video', this.video),
-      { kind: 'ai', provider: process.env.AI_PROVIDER === 'claude' && process.env.ANTHROPIC_API_KEY ? 'claude' : 'simulated', simulated: !(process.env.AI_PROVIDER === 'claude' && process.env.ANTHROPIC_API_KEY) },
+      { kind: 'ai', provider: process.env.AI_PROVIDER === 'anthropic' && process.env.ANTHROPIC_API_KEY ? 'anthropic' : 'simulated', simulated: !(process.env.AI_PROVIDER === 'anthropic' && process.env.ANTHROPIC_API_KEY) },
       { kind: 'insurance', provider: 'simulated', simulated: true },
       { kind: 'bank_loans', provider: 'simulated', simulated: true },
       { kind: 'fhir', provider: 'fhir_r4_export', simulated: false },

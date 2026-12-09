@@ -5,8 +5,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
-process.env.AI_PROVIDER = 'simulated';
-process.env.OUTBOX_DISPATCH = 'false'; // drive the outbox deterministically from the test
 
 import { createApp } from '../src/main';
 import { EventsService } from '../src/core/events.service';
