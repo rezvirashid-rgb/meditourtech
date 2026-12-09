@@ -41,7 +41,7 @@ export default function CaseDetail() {
         actions={
           <>
             <StatusChip status={x.status} />
-            <Button variant="secondary" onClick={() => a.run(async () => { const t = await api.get<{ id: string }>(`/cases/${x.id}/thread`); router.push(`/app/messages/${t.id}`); })}><MessageSquare className="h-4 w-4" />Case chat</Button>
+            <Button variant="secondary" onClick={() => a.run(async () => { const t = await api.post<{ id: string }>(`/cases/${x.id}/thread`); router.push(`/app/messages/${t.id}`); })}><MessageSquare className="h-4 w-4" />Case chat</Button>
           </>
         }
       />

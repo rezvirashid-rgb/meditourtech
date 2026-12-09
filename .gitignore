@@ -10,3 +10,5 @@ coverage
 playwright-report
 test-results
 apps/api/uploads
+*.tsbuildinfo
+next-env.d.ts

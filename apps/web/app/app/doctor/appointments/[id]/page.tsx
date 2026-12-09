@@ -75,7 +75,7 @@ function PatientSummary({ s }: { s: any }) {
       {s.prescriptions.length > 0 && (
         <>
           <div className="mt-4 text-xs font-medium uppercase text-muted">Previous prescriptions</div>
-          <ul className="mt-1 space-y-1 text-sm">{s.prescriptions.map((r: any) => <li key={r.id}>{r.diagnosis ?? 'Prescription'} · Dr. {r.doctor.user.fullName} · {fmtDay(r.createdAt)}</li>)}</ul>
+          <ul className="mt-1 space-y-1 text-sm">{s.prescriptions.map((r: any) => <li key={r.id}>{r.diagnosis ?? 'Prescription'} · {r.doctor.user.fullName} · {fmtDay(r.createdAt)}</li>)}</ul>
         </>
       )}
     </Card>

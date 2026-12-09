@@ -34,7 +34,7 @@ export default function Wallet() {
           <Table rows={x.commissions} empty="No commissions yet." columns={[
             { key: 'd', header: 'Date', render: (r) => fmtDate(r.createdAt) },
             { key: 'e', header: 'Service', render: (r) => r.eventType.replace(/_/g, ' ') },
-            { key: 'l', header: 'Level', render: (r) => (r.level === 1 ? 'Direct' : `Upline L${r.level}`) },
+            { key: 'l', header: 'Level', render: (r) => (r.level === 0 ? 'Direct' : `Upline L${r.level}`) },
             { key: 'a', header: 'Amount', render: (r) => money(r.amountMinor, r.currency) },
             { key: 's', header: 'Status', render: (r) => <StatusChip status={r.status} /> },
           ]} />

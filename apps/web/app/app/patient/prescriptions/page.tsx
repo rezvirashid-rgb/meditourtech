@@ -14,7 +14,7 @@ export default function Prescriptions() {
       <div className="space-y-4">
         {rx.data.map((p) => (
           <Card key={p.id} title={<span id={p.id}>{p.diagnosis ?? 'Prescription'}</span>} actions={<Button variant="secondary" onClick={() => openRxPdf(p.id)}><FileDown className="h-4 w-4" />PDF</Button>}>
-            <div className="text-xs text-muted">Dr. {p.doctor.user.fullName} · signed {fmtDate(p.signedAt)}</div>
+            <div className="text-xs text-muted">{p.doctor.user.fullName} · signed {fmtDate(p.signedAt)}</div>
             <table className="mt-3 w-full text-sm">
               <tbody>{(p.items as any[]).map((i, k) => <tr key={k} className="border-b border-line/60"><td className="py-1.5 font-medium">{i.drug}</td><td>{i.dose}</td><td>{i.frequency}</td><td>{i.duration}</td><td className="text-muted">{i.instructions}</td></tr>)}</tbody>
             </table>
