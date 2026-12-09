@@ -1,0 +1,12 @@
+node_modules
+dist
+.next
+.turbo
+.expo
+*.log
+.env
+.env.local
+coverage
+playwright-report
+test-results
+apps/api/uploads

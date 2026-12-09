@@ -1,0 +1,17 @@
+{
+  "name": "medtour",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "db:migrate": "pnpm --filter @medtour/api db:migrate",
+    "db:seed": "pnpm --filter @medtour/api db:seed"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14",
+    "typescript": "5.9.3"
+  }
+}
