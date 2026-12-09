@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "MedTour",
+    "slug": "medtour",
+    "scheme": "medtour",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios", "android", "web"],
+    "ios": { "bundleIdentifier": "demo.medtour.app", "supportsTablet": true },
+    "android": { "package": "demo.medtour.app" },
+    "web": { "bundler": "metro", "output": "single" },
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": { "typedRoutes": false }
+  }
+}
