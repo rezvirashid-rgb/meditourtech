@@ -99,7 +99,7 @@ export class CommissionsService implements OnModuleInit {
       }
     });
     const users = await this.prisma.affiliate.findMany({ where: { id: { in: result.lines.map((l) => l.partnerId) } }, select: { userId: true } });
-    await this.notifications.notifyMany(users.map((u) => u.userId), { type: 'commission', title: 'Commission pending', body: 'A referred patient completed a paid service. Your commission is pending approval.', link: '/app/affiliate/commissions' });
+    await this.notifications.notifyMany(users.map((u) => u.userId), { type: 'commission', title: 'Commission pending', body: 'A referred patient completed a paid service. Your commission is pending approval.', link: '/app/affiliate/wallet' });
   }
 
   private async onRefund(p: { paymentId: string; amountMinor: number; originalMinor: number; full: boolean }) {

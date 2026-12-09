@@ -70,7 +70,7 @@ class MarketplaceService {
       await this.events.emit('insurance.application_submitted', { applicationId: a.id, productId: p.id, orgId: p.provider.orgId }, tx);
       return a;
     });
-    await this.notifyOrg(p.provider.orgId, 'New insurance application', `${p.name} — ${input.members} member(s)`, `/app/insurer/applications/${app.id}`);
+    await this.notifyOrg(p.provider.orgId, 'New insurance application', `${p.name} — ${input.members} member(s)`, '/app/partner');
     return { ...app, note: PLATFORM_ROLE_NOTE };
   }
 
@@ -115,7 +115,7 @@ class MarketplaceService {
       await this.events.emit('loan.application_submitted', { applicationId: a.id, productId: p.id, orgId: p.bank.orgId }, tx);
       return a;
     });
-    await this.notifyOrg(p.bank.orgId, 'New loan application', `${p.name}: ${(input.amountMinor / 100).toLocaleString('en-BD')} BDT / ${input.months} months`, `/app/bank/applications/${app.id}`);
+    await this.notifyOrg(p.bank.orgId, 'New loan application', `${p.name}: ${(input.amountMinor / 100).toLocaleString('en-BD')} BDT / ${input.months} months`, '/app/partner');
     return { ...app, note: PLATFORM_ROLE_NOTE };
   }
 
