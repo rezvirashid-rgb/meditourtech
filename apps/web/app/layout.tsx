@@ -3,7 +3,7 @@ import './globals.css';
 import { SessionProvider } from '@/lib/hooks';
 
 export const metadata: Metadata = {
-  title: 'MedTour — Healthcare & Medical Tourism',
+  title: 'ReVibe Care — Healthcare & Medical Tourism',
   description: 'Find verified doctors, book consultations, manage records and plan treatment abroad with clinician-reviewed AI support.',
 };
 

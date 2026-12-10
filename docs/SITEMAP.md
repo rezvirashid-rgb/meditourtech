@@ -1,4 +1,4 @@
-# MedTour: page and application map
+# ReVibe Care: page and application map
 
 ## Applications
 

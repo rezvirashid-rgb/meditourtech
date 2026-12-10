@@ -1,4 +1,4 @@
-// MedTour core data model. Money = Int minor units. Status fields are validated by @medtour/shared state machines.
+// ReVibe Care core data model. Money = Int minor units. Status fields are validated by @medtour/shared state machines.
 generator client {
   provider = "prisma-client-js"
 }

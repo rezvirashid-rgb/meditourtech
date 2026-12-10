@@ -79,10 +79,10 @@ const COMMON: Item[] = [
 export function Logo({ light }: { light?: boolean }) {
   return (
     <Link href="/" className={`flex items-center gap-2 font-semibold ${light ? 'text-white' : 'text-navy'}`}>
-      <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal text-white">
+      <span className="grid h-8 w-8 place-items-center rounded-xl bg-linear-to-br from-teal to-turquoise text-white">
         <HeartPulse className="h-5 w-5" />
       </span>
-      MedTour
+      ReVibe Care
     </Link>
   );
 }

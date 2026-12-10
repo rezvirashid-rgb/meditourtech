@@ -40,7 +40,7 @@ export default function Settings() {
         </Card>
         {me?.permissions.includes('integrations.manage.own') || me?.orgs.length ? (
           <Card title={<span className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-teal" />API keys & webhooks</span>}>
-            <p className="text-sm text-muted">Connect your own systems to MedTour.</p>
+            <p className="text-sm text-muted">Connect your own systems to ReVibe Care.</p>
             <Link href="/app/settings/integrations" className="mt-2 inline-block text-sm text-teal">Manage integrations →</Link>
           </Card>
         ) : null}

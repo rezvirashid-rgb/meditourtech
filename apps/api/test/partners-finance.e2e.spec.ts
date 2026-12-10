@@ -40,7 +40,7 @@ async function registerPatient(fullName: string, phone: string, referralCode?: s
 }
 
 async function bookAndPayConsultation(patientToken: string) {
-  const doctor = (await request(http).get('/v1/doctors/me/profile').set(await as('doctor2@medtour.demo')).expect(200)).body;
+  const doctor = (await request(http).get('/v1/doctors/me/profile').set(await as('doctor2@revibecare.demo')).expect(200)).body;
   let appt: { id: string } | null = null;
   for (let d = 2; d < 30 && !appt; d++) {
     const date = new Date(Date.now() + d * 86400_000).toISOString().slice(0, 10);
@@ -111,16 +111,16 @@ describe('M5/M6 affiliate attribution, commissions, payouts, refunds', () => {
 
   it('finance approves → earned → affiliate withdraws → paid with tax withheld', async () => {
     const ids = (await prisma.commission.findMany({ where: { sourceId: paymentId } })).map((c) => c.id);
-    await request(http).post('/v1/commissions/decide').set(await as('patient@medtour.demo')).send({ ids, to: 'approved' }).expect(403);
-    await request(http).post('/v1/commissions/decide').set(await as('finance@medtour.demo')).send({ ids, to: 'approved' }).expect(201);
-    await request(http).post('/v1/commissions/earn-due?holdDays=0').set(await as('finance@medtour.demo')).expect(201);
+    await request(http).post('/v1/commissions/decide').set(await as('patient@revibecare.demo')).send({ ids, to: 'approved' }).expect(403);
+    await request(http).post('/v1/commissions/decide').set(await as('finance@revibecare.demo')).send({ ids, to: 'approved' }).expect(201);
+    await request(http).post('/v1/commissions/earn-due?holdDays=0').set(await as('finance@revibecare.demo')).expect(201);
 
     const aff = await prisma.affiliate.findUniqueOrThrow({ where: { code: DIRECT }, include: { user: true } });
     const w = await request(http).get('/v1/affiliates/me/wallet').set(await as(aff.user.email!)).expect(200);
     expect(w.body.availableToWithdrawMinor).toBeGreaterThan(0);
     const p = await request(http).post('/v1/affiliates/me/payouts').set(await as(aff.user.email!)).send({ method: 'bkash', destination: '01911000000' }).expect(201);
     expect(p.body.withholdingMinor).toBe(Math.floor(p.body.amountMinor * 0.1));
-    for (const to of ['approved', 'processing', 'paid']) await request(http).post(`/v1/payouts/${p.body.id}/status`).set(await as('finance@medtour.demo')).send({ to }).expect(201);
+    for (const to of ['approved', 'processing', 'paid']) await request(http).post(`/v1/payouts/${p.body.id}/status`).set(await as('finance@revibecare.demo')).send({ to }).expect(201);
     const after = await request(http).get('/v1/affiliates/me/wallet').set(await as(aff.user.email!)).expect(200);
     expect(after.body.availableToWithdrawMinor).toBe(0);
     expect(after.body.ledgerBalanceMinor).toBe(after.body.pendingMinor + after.body.approvedMinor + after.body.earnedMinor);
@@ -129,7 +129,7 @@ describe('M5/M6 affiliate attribution, commissions, payouts, refunds', () => {
   it('a full refund reverses unpaid commission', async () => {
     const { payment } = await bookAndPayConsultation(patientToken);
     expect(await prisma.commission.count({ where: { sourceId: payment.id, status: 'pending' } })).toBe(2);
-    await request(http).post(`/v1/payments/${payment.id}/refunds`).set(await as('finance@medtour.demo')).send({ amountMinor: payment.amountMinor, reason: 'Doctor unavailable' }).expect(201);
+    await request(http).post(`/v1/payments/${payment.id}/refunds`).set(await as('finance@revibecare.demo')).send({ amountMinor: payment.amountMinor, reason: 'Doctor unavailable' }).expect(201);
     await drain();
     expect(await prisma.commission.count({ where: { sourceId: payment.id, status: 'reversed' } })).toBe(2);
   });
@@ -139,8 +139,8 @@ describe('M5/M6 affiliate attribution, commissions, payouts, refunds', () => {
     const product = products.find((p: { provider: { org: { name: string } } }) => p.provider.org.name.startsWith('Shield'));
     const app1 = await request(http).post('/v1/insurance/applications').set(bearer(patientToken)).send({ productId: product.id, members: 2, shareRecords: true }).expect(201);
     expect(app1.body.note).toMatch(/not an insurer/);
-    await request(http).post(`/v1/insurance/applications/${app1.body.id}/decide`).set(await as('admin@medtour.demo')).send({ to: 'under_review' }).expect(403);
-    for (const to of ['under_review', 'approved']) await request(http).post(`/v1/insurance/applications/${app1.body.id}/decide`).set(await as('insurer@medtour.demo')).send({ to }).expect(201);
+    await request(http).post(`/v1/insurance/applications/${app1.body.id}/decide`).set(await as('admin@revibecare.demo')).send({ to: 'under_review' }).expect(403);
+    for (const to of ['under_review', 'approved']) await request(http).post(`/v1/insurance/applications/${app1.body.id}/decide`).set(await as('insurer@revibecare.demo')).send({ to }).expect(201);
     const intent = await request(http).post('/v1/payments/intents').set(bearer(patientToken)).send({ purpose: 'insurance_premium', purposeId: app1.body.id, method: 'card' }).expect(201);
     await request(http).post(`/v1/payments/${intent.body.payment.reference}/complete`).set(bearer(patientToken)).send({ outcome: 'success' }).expect(201);
     await drain();
@@ -166,9 +166,9 @@ describe('M5/M6 affiliate attribution, commissions, payouts, refunds', () => {
   });
 
   it('ledger stays balanced and reconciles with the gateway', async () => {
-    const tb = await request(http).get('/v1/ledger/trial-balance').set(await as('finance@medtour.demo')).expect(200);
+    const tb = await request(http).get('/v1/ledger/trial-balance').set(await as('finance@revibecare.demo')).expect(200);
     expect(tb.body.balanced).toBe(true);
-    const rec = await request(http).get('/v1/ledger/reconciliation').set(await as('finance@medtour.demo')).expect(200);
+    const rec = await request(http).get('/v1/ledger/reconciliation').set(await as('finance@revibecare.demo')).expect(200);
     expect(rec.body.matches).toBe(true);
   });
 });
@@ -193,19 +193,19 @@ describe('M7 communication & open platform', () => {
   afterAll(() => new Promise<void>((r) => server.close(() => r())));
 
   it('case thread: case manager and patient message each other in real time with notifications', async () => {
-    const c = await request(http).post('/v1/cases').set(await as('patient2@medtour.demo')).send({ title: 'Second opinion – spine', specialty: 'Neurosurgery', preferredCountries: ['SG'], submit: true }).expect(201);
-    const t = await request(http).post(`/v1/cases/${c.body.id}/thread`).set(await as('patient2@medtour.demo')).expect(201);
+    const c = await request(http).post('/v1/cases').set(await as('patient2@revibecare.demo')).send({ title: 'Second opinion – spine', specialty: 'Neurosurgery', preferredCountries: ['SG'], submit: true }).expect(201);
+    const t = await request(http).post(`/v1/cases/${c.body.id}/thread`).set(await as('patient2@revibecare.demo')).expect(201);
     const cmEmail = (await prisma.user.findUniqueOrThrow({ where: { id: c.body.caseManagerId } })).email!;
     await request(http).post(`/v1/threads/${t.body.id}/messages`).set(await as(cmEmail)).send({ body: 'Hello, please upload your latest MRI.' }).expect(201);
-    const list = (await request(http).get('/v1/threads').set(await as('patient2@medtour.demo')).expect(200)).body;
+    const list = (await request(http).get('/v1/threads').set(await as('patient2@revibecare.demo')).expect(200)).body;
     expect(list.find((x: { id: string }) => x.id === t.body.id).unread).toBe(1);
-    await request(http).get(`/v1/threads/${t.body.id}`).set(await as('affiliate@medtour.demo')).expect(403);
+    await request(http).get(`/v1/threads/${t.body.id}`).set(await as('affiliate@revibecare.demo')).expect(403);
   });
 
   it('partner API key creates a lead; signed webhook is delivered, retried via replay', async () => {
-    const sub = await request(http).post('/v1/webhooks').set(await as('agency@medtour.demo')).send({ url, events: ['lead.created'] }).expect(201);
-    const key = await request(http).post('/v1/api-keys').set(await as('agency@medtour.demo')).send({ name: 'CRM sync', scopes: ['leads.create', 'leads.read.own'] }).expect(201);
-    await request(http).post('/v1/api-keys').set(await as('agency@medtour.demo')).send({ name: 'bad', scopes: ['records.read.consented'] }).expect(400);
+    const sub = await request(http).post('/v1/webhooks').set(await as('agency@revibecare.demo')).send({ url, events: ['lead.created'] }).expect(201);
+    const key = await request(http).post('/v1/api-keys').set(await as('agency@revibecare.demo')).send({ name: 'CRM sync', scopes: ['leads.create', 'leads.read.own'] }).expect(201);
+    await request(http).post('/v1/api-keys').set(await as('agency@revibecare.demo')).send({ name: 'bad', scopes: ['records.read.consented'] }).expect(400);
 
     const lead = await request(http).post('/v1/partner/leads').set('X-API-Key', key.body.apiKey).send({ fullName: 'API Lead', phone: rndPhone(), interest: 'IVF' }).expect(201);
     expect(lead.body.source).toBe('partner_api');
@@ -214,28 +214,28 @@ describe('M7 communication & open platform', () => {
 
     await drain();
     await app.get(WebhooksService).deliverDue();
-    const deliveries = (await request(http).get(`/v1/webhooks/${sub.body.id}/deliveries`).set(await as('agency@medtour.demo')).expect(200)).body;
+    const deliveries = (await request(http).get(`/v1/webhooks/${sub.body.id}/deliveries`).set(await as('agency@revibecare.demo')).expect(200)).body;
     const d = deliveries.find((x: { payload: { data: { leadId: string } } }) => x.payload.data.leadId === lead.body.id);
     expect(d.status).toBe('pending'); // receiver returned 500
-    const replayed = await request(http).post(`/v1/webhooks/deliveries/${d.id}/replay`).set(await as('agency@medtour.demo')).expect(201);
+    const replayed = await request(http).post(`/v1/webhooks/deliveries/${d.id}/replay`).set(await as('agency@revibecare.demo')).expect(201);
     expect(replayed.body.status).toBe('delivered');
 
     const last = received[received.length - 1];
-    const [t, v1] = String(last.headers['x-medtour-signature']).split(',').map((p) => p.split('=')[1]);
+    const [t, v1] = String(last.headers['x-revibe-signature']).split(',').map((p) => p.split('=')[1]);
     expect(createHmac('sha256', sub.body.secret).update(`${t}.${last.body}`).digest('hex')).toBe(v1);
     expect(JSON.parse(last.body).data).not.toHaveProperty('phone'); // ids only, no PII
   });
 
   it('FHIR R4 export respects consent', async () => {
-    const me = (await request(http).get('/v1/patients/me').set(await as('patient@medtour.demo')).expect(200)).body;
-    const b = await request(http).get(`/v1/fhir/Patient/${me.id}/$everything`).set(await as('patient@medtour.demo')).expect(200);
+    const me = (await request(http).get('/v1/patients/me').set(await as('patient@revibecare.demo')).expect(200)).body;
+    const b = await request(http).get(`/v1/fhir/Patient/${me.id}/$everything`).set(await as('patient@revibecare.demo')).expect(200);
     expect(b.body.resourceType).toBe('Bundle');
     expect(b.body.entry.some((e: { resource: { resourceType: string } }) => e.resource.resourceType === 'MedicationRequest')).toBe(true);
-    await request(http).get(`/v1/fhir/Patient/${me.id}/$everything`).set(await as('affiliate@medtour.demo')).expect(403);
+    await request(http).get(`/v1/fhir/Patient/${me.id}/$everything`).set(await as('affiliate@revibecare.demo')).expect(403);
   });
 
   it('support ticket gets an AI draft for a human to review', async () => {
-    const t = await request(http).post('/v1/tickets').set(await as('patient@medtour.demo')).send({ subject: 'Refund status', category: 'refund', body: 'When will my refund arrive?' }).expect(201);
+    const t = await request(http).post('/v1/tickets').set(await as('patient@revibecare.demo')).send({ subject: 'Refund status', category: 'refund', body: 'When will my refund arrive?' }).expect(201);
     expect(t.body.aiDraft).toMatch(/SIMULATED AI/);
     expect(t.body.status).toBe('open');
   });

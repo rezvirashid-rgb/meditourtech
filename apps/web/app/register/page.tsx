@@ -26,7 +26,7 @@ function RegisterForm() {
   const [devCode, setDevCode] = useState<string | null>(null);
   const a = useAction();
   useEffect(() => {
-    const ref = sp.get('ref') ?? window.localStorage.getItem('medtour.ref');
+    const ref = sp.get('ref') ?? window.localStorage.getItem('revibe.ref');
     if (ref) setF((x) => ({ ...x, referralCode: ref }));
   }, [sp]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -44,7 +44,7 @@ function RegisterForm() {
           if (devCode === null) return a.run(async () => setDevCode((await api.requestOtp(f.phone)).devCode ?? ''));
           a.run(async () => {
             await api.register({ ...f, email: f.email || undefined, password: f.password || undefined, orgName: needsOrg ? f.orgName : undefined, referralCode: f.referralCode || undefined, otp });
-            window.localStorage.removeItem('medtour.ref');
+            window.localStorage.removeItem('revibe.ref');
             await refresh();
             router.replace('/app');
           });

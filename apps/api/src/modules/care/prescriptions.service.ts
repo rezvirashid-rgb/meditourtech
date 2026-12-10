@@ -78,13 +78,13 @@ export class PrescriptionsService {
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     const done = new Promise<Buffer>((res) => doc.on('end', () => res(Buffer.concat(chunks))));
-    doc.fillColor('#0B2545').fontSize(20).text('MedTour', { continued: true }).fillColor('#13807A').fontSize(12).text('  Digital Prescription');
+    doc.fillColor('#0A2342').fontSize(20).text('ReVibe Care', { continued: true }).fillColor('#0A6EBD').fontSize(12).text('  Digital Prescription');
     doc.moveDown(0.5).fillColor('#1F2933').fontSize(11);
     doc.text(`${rx.doctor.title} ${rx.doctor.user.fullName}`);
     doc.text(`${rx.doctor.specialties.join(', ')}${rx.doctor.bmdcNumber ? ` · BMDC ${rx.doctor.bmdcNumber}` : ''}`);
     doc.moveDown().text(`Patient: ${rx.patient.user.fullName}`).text(`Date: ${rx.createdAt.toISOString().slice(0, 10)}`).text(`Rx ID: ${rx.id}`);
     if (rx.diagnosis) doc.moveDown().fontSize(12).text(`Diagnosis: ${rx.diagnosis}`);
-    doc.moveDown().fontSize(14).fillColor('#0B2545').text('Rx');
+    doc.moveDown().fontSize(14).fillColor('#0A2342').text('Rx');
     doc.fontSize(11).fillColor('#1F2933');
     (rx.items as RxItem[]).forEach((it, i) => {
       doc.text(`${i + 1}. ${it.drug} ${it.dose ?? ''} — ${it.frequency ?? ''} × ${it.duration ?? ''}`);
@@ -93,7 +93,7 @@ export class PrescriptionsService {
     if (rx.investigations.length) doc.moveDown().text(`Investigations: ${rx.investigations.join(', ')}`);
     if (rx.advice) doc.moveDown().text(`Advice: ${rx.advice}`);
     if (rx.followUpDate) doc.moveDown().text(`Follow-up: ${rx.followUpDate.toISOString().slice(0, 10)}`);
-    doc.moveDown(2).fillColor('#13807A').text(rx.signedAt ? `Digitally signed ${rx.signedAt.toISOString()}` : 'DRAFT — not signed');
+    doc.moveDown(2).fillColor('#0A6EBD').text(rx.signedAt ? `Digitally signed ${rx.signedAt.toISOString()}` : 'DRAFT — not signed');
     doc.end();
     return done;
   }

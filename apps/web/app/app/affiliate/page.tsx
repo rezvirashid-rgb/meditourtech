@@ -34,7 +34,7 @@ export default function AffiliateHome() {
                 <code className="flex-1 truncate rounded-xl bg-soft px-3 py-2 text-sm">{x.link}</code>
                 <Button variant="secondary" onClick={() => { navigator.clipboard.writeText(x.link); setCopied(true); }}><Copy className="h-4 w-4" />{copied ? 'Copied' : 'Copy'}</Button>
               </div>
-              <a download={`medtour-${x.code}.png`} href={x.qrDataUrl} className="text-sm text-teal">Download QR code</a>
+              <a download={`revibecare-${x.code}.png`} href={x.qrDataUrl} className="text-sm text-teal">Download QR code</a>
               <p className="text-sm text-muted">Share it with people who may need care. When someone registers through your link and later pays for a consultation, test or treatment, you earn a commission after the refund window.</p>
             </div>
           </div>

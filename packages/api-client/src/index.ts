@@ -37,8 +37,8 @@ export interface LoginResult {
   mfaRequired?: true;
 }
 
-const ACCESS = 'medtour.access';
-const REFRESH = 'medtour.refresh';
+const ACCESS = 'revibe.access';
+const REFRESH = 'revibe.refresh';
 
 export function createApiClient(opts: { baseUrl: string; storage: TokenStorage; onAuthLost?: () => void }) {
   let refreshing: Promise<boolean> | null = null;

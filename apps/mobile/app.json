@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "MedTour",
-    "slug": "medtour",
-    "scheme": "medtour",
+    "name": "ReVibe Care",
+    "slug": "revibe-care",
+    "scheme": "revibecare",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "platforms": ["ios", "android", "web"],
-    "ios": { "bundleIdentifier": "demo.medtour.app", "supportsTablet": true },
-    "android": { "package": "demo.medtour.app" },
+    "ios": { "bundleIdentifier": "demo.revibecare.app", "supportsTablet": true },
+    "android": { "package": "demo.revibecare.app" },
     "web": { "bundler": "metro", "output": "single" },
     "plugins": ["expo-router", "expo-secure-store"],
     "experiments": { "typedRoutes": false }

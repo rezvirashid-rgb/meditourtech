@@ -132,7 +132,7 @@ export class CommsService {
         {
           content: [{ type: 'text', text: `Ticket category: ${input.category}\nSubject: ${input.subject}\nMessage: ${input.body.slice(0, 3000)}` }],
           schema: TicketDraft,
-          simulate: () => ({ reply: `[SIMULATED AI] Thank you for contacting MedTour support about "${input.subject}". A team member will review this and reply shortly.`, routeToHuman: !LOW_RISK_TICKET_CATEGORIES.includes(input.category) }),
+          simulate: () => ({ reply: `[SIMULATED AI] Thank you for contacting ReVibe Care support about "${input.subject}". A team member will review this and reply shortly.`, routeToHuman: !LOW_RISK_TICKET_CATEGORIES.includes(input.category) }),
         },
       )
       .catch(() => null);

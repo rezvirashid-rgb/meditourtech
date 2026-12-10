@@ -93,7 +93,7 @@ export class PlatformService {
       ),
     ];
     await this.audit.log(user.id, 'fhir.export', 'PatientProfile', p.id, { resources: resources.length });
-    return { resourceType: 'Bundle', type: 'searchset', timestamp: new Date().toISOString(), total: resources.length, entry: resources.map((r) => ({ fullUrl: `urn:medtour:${r.resourceType}/${r.id}`, resource: r })) };
+    return { resourceType: 'Bundle', type: 'searchset', timestamp: new Date().toISOString(), total: resources.length, entry: resources.map((r) => ({ fullUrl: `urn:revibecare:${r.resourceType}/${r.id}`, resource: r })) };
   }
 
   // ───────── integrations registry ─────────

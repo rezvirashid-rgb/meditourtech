@@ -10,7 +10,7 @@ export default function Abroad() {
     <Screen onRefresh={c.reload} refreshing={c.loading}>
       <Card>
         <Text style={{ fontSize: 17, fontWeight: '700', color: colors.navy }}>Treatment abroad</Text>
-        <P small muted>Partner hospitals in India, Thailand, Singapore, Malaysia and the UAE quote for your treatment. Your doctor’s advice comes first; MedTour helps you compare options, and never decides for you.</P>
+        <P small muted>Partner hospitals in India, Thailand, Singapore, Malaysia and the UAE quote for your treatment. Your doctor’s advice comes first; ReVibe Care helps you compare options, and never decides for you.</P>
         <Button title="Start a new case" onPress={() => router.push('/case/new')} />
       </Card>
       {!c.data ? <Loading /> : c.data.length === 0 ? <Empty>No cases yet.</Empty> : c.data.map((x) => (

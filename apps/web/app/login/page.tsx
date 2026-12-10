@@ -8,18 +8,18 @@ import { api } from '@/lib/api';
 import { useAction, useSession } from '@/lib/hooks';
 
 const DEMO = [
-  ['Patient', 'patient@medtour.demo'],
-  ['Doctor', 'doctor@medtour.demo'],
-  ['Hospital (India)', 'hospital@medtour.demo'],
-  ['Diagnostic centre', 'diagnostic@medtour.demo'],
-  ['Agency owner', 'agency@medtour.demo'],
-  ['Agent', 'agent@medtour.demo'],
-  ['Affiliate', 'affiliate@medtour.demo'],
-  ['Insurer', 'insurer@medtour.demo'],
-  ['Bank', 'bank@medtour.demo'],
-  ['Case manager', 'cm@medtour.demo'],
-  ['Finance', 'finance@medtour.demo'],
-  ['Super admin', 'admin@medtour.demo'],
+  ['Patient', 'patient@revibecare.demo'],
+  ['Doctor', 'doctor@revibecare.demo'],
+  ['Hospital (India)', 'hospital@revibecare.demo'],
+  ['Diagnostic centre', 'diagnostic@revibecare.demo'],
+  ['Agency owner', 'agency@revibecare.demo'],
+  ['Agent', 'agent@revibecare.demo'],
+  ['Affiliate', 'affiliate@revibecare.demo'],
+  ['Insurer', 'insurer@revibecare.demo'],
+  ['Bank', 'bank@revibecare.demo'],
+  ['Case manager', 'cm@revibecare.demo'],
+  ['Finance', 'finance@revibecare.demo'],
+  ['Super admin', 'admin@revibecare.demo'],
 ];
 
 function LoginForm() {

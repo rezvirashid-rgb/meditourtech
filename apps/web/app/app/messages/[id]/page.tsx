@@ -31,7 +31,7 @@ export default function Thread() {
           return (
             <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[75%] rounded-2xl px-4 py-2 text-sm ${mine ? 'bg-teal text-white' : 'bg-soft'}`}>
-                {!mine && <div className="mb-0.5 text-xs font-medium text-teal">{m.sender?.fullName ?? 'MedTour assistant'} {m.kind === 'agent_draft' && <Badge tone="warning">AI draft</Badge>}</div>}
+                {!mine && <div className="mb-0.5 text-xs font-medium text-teal">{m.sender?.fullName ?? 'ReVibe Care assistant'} {m.kind === 'agent_draft' && <Badge tone="warning">AI draft</Badge>}</div>}
                 <div className="whitespace-pre-line">{m.body}</div>
                 <div className={`mt-1 text-[10px] ${mine ? 'text-white/70' : 'text-muted'}`}>{fmtDate(m.createdAt)}</div>
               </div>

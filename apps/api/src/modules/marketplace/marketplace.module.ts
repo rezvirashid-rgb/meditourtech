@@ -13,7 +13,7 @@ import { CasesService } from '../tourism/cases.service';
 import { TourismModule } from '../tourism/tourism.module';
 
 const PLATFORM_ROLE_NOTE =
-  'MedTour is a marketplace and facilitator only. It is not an insurer or a lender; all underwriting, approval and disbursement decisions are made by the partner.';
+  'ReVibe Care is a marketplace and facilitator only. It is not an insurer or a lender; all underwriting, approval and disbursement decisions are made by the partner.';
 
 function age(dob?: Date | null) {
   return dob ? Math.floor((Date.now() - dob.getTime()) / (365.25 * 86400_000)) : 35;

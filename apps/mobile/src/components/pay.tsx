@@ -8,7 +8,7 @@ type Purpose = 'consultation' | 'diagnostic_test' | 'treatment_deposit' | 'treat
 type Intent = { payment: { reference: string; amountMinor: number; currency?: string; status: string }; description?: string; simulated: boolean };
 
 /**
- * Simulated checkout. MedTour never collects or stores card details: a live build hands off to the
+ * Simulated checkout. ReVibe Care never collects or stores card details: a live build hands off to the
  * gateway's hosted page or wallet app (bKash, Nagad, SSLCommerz). The idempotency key is fixed per
  * checkout so a retried tap cannot create a second charge.
  */

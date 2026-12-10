@@ -13,7 +13,7 @@ const backoffMs = (attempt: number) => Math.min(60 * 60_000, 2 ** attempt * 10_0
 
 /**
  * Outbound webhooks. Orgs subscribe to domain events; each delivery is signed with HMAC-SHA256
- * (`X-MedTour-Signature: t=<unix>,v1=<hex>` over `<t>.<body>`), retried with exponential backoff,
+ * (`X-ReVibe-Signature: t=<unix>,v1=<hex>` over `<t>.<body>`), retried with exponential backoff,
  * logged, and replayable. Payloads carry ids and statuses only — never medical content.
  * An org only receives events about entities it is party to.
  */
@@ -97,7 +97,7 @@ export class WebhooksService implements OnModuleInit {
     try {
       const res = await fetch(d.subscription.url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': 'MedTour-Webhooks/1.0', 'x-medtour-event': d.eventType, 'x-medtour-delivery': d.id, 'x-medtour-signature': WebhooksService.sign(d.subscription.secret, body) },
+        headers: { 'content-type': 'application/json', 'user-agent': 'ReVibeCare-Webhooks/1.0', 'x-revibe-event': d.eventType, 'x-revibe-delivery': d.id, 'x-revibe-signature': WebhooksService.sign(d.subscription.secret, body) },
         body,
         signal: AbortSignal.timeout(10_000),
       });

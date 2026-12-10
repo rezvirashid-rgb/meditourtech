@@ -91,14 +91,14 @@ async function main() {
   console.log('Seeding demo data (fictional)…');
 
   // ── platform staff ──
-  const platform = await org('platform', 'MedTour Platform', 'BD', 'Dhaka');
-  const admin = await user('admin@medtour.demo', 'Shahnaz Parvin (Super Admin)', ['super_admin', 'ai_supervisor']);
-  const ops = await user('ops@medtour.demo', 'Rezaul Karim (Ops)', ['ops_admin', 'verification_officer']);
-  const finance = await user('finance@medtour.demo', 'Moumita Das (Finance)', ['finance_officer']);
-  const cm1 = await user('cm@medtour.demo', 'Fahim Ahmed (Case Manager)', ['case_manager']);
-  const cm2 = await user('cm2@medtour.demo', 'Tasnim Hossain (Case Manager)', ['case_manager']);
-  const support = await user('support@medtour.demo', 'Sadia Islam (Support)', ['support_agent']);
-  const compliance = await user('compliance@medtour.demo', 'Anwar Hossain (Compliance)', ['compliance_officer', 'content_manager']);
+  const platform = await org('platform', 'ReVibe Care Platform', 'BD', 'Dhaka');
+  const admin = await user('admin@revibecare.demo', 'Shahnaz Parvin (Super Admin)', ['super_admin', 'ai_supervisor']);
+  const ops = await user('ops@revibecare.demo', 'Rezaul Karim (Ops)', ['ops_admin', 'verification_officer']);
+  const finance = await user('finance@revibecare.demo', 'Moumita Das (Finance)', ['finance_officer']);
+  const cm1 = await user('cm@revibecare.demo', 'Fahim Ahmed (Case Manager)', ['case_manager']);
+  const cm2 = await user('cm2@revibecare.demo', 'Tasnim Hossain (Case Manager)', ['case_manager']);
+  const support = await user('support@revibecare.demo', 'Sadia Islam (Support)', ['support_agent']);
+  const compliance = await user('compliance@revibecare.demo', 'Anwar Hossain (Compliance)', ['compliance_officer', 'content_manager']);
   for (const u of [admin, ops, finance, cm1, cm2, support, compliance]) await member(u.id, platform.id, 'org_member');
 
   // ── doctors (25) ──
@@ -106,7 +106,7 @@ async function main() {
   for (let i = 0; i < 25; i++) {
     const [spec, quals] = pick(DOCTOR_SPECS, i);
     const name = `${pick(FIRST, i + 3)} ${pick(LAST, i * 7 + 1)}`;
-    const email = i === 0 ? 'doctor@medtour.demo' : `doctor${i + 1}@medtour.demo`;
+    const email = i === 0 ? 'doctor@revibecare.demo' : `doctor${i + 1}@revibecare.demo`;
     const u = await user(email, `Dr. ${name}`, ['doctor']);
     const slug = `dr-${name.toLowerCase().replace(/\s+/g, '-')}-${i + 1}`;
     const d = await prisma.doctor.upsert({
@@ -142,7 +142,7 @@ async function main() {
   const patients = [];
   for (let i = 0; i < 20; i++) {
     const name = `${pick(FIRST, i * 5 + 2)} ${pick(LAST, i * 3)}`;
-    const email = i === 0 ? 'patient@medtour.demo' : `patient${i + 1}@medtour.demo`;
+    const email = i === 0 ? 'patient@revibecare.demo' : `patient${i + 1}@revibecare.demo`;
     const u = await user(email, name, ['patient']);
     const p = await prisma.patientProfile.upsert({
       where: { userId: u.id },
@@ -207,7 +207,7 @@ async function main() {
         });
       }
     }
-    const email = i === 0 ? 'hospital@medtour.demo' : `hospital${i + 1}@medtour.demo`;
+    const email = i === 0 ? 'hospital@revibecare.demo' : `hospital${i + 1}@revibecare.demo`;
     const hu = await user(email, `${pick(FIRST, i + 7)} ${pick(LAST, i + 4)} (Intl Desk)`, ['hospital_admin', 'intl_patient_coordinator', 'quotation_officer']);
     await member(hu.id, o.id, 'org_admin', 'International Patient Coordinator');
     hospitals.push(h);
@@ -234,7 +234,7 @@ async function main() {
     if (!(await prisma.diagnosticTest.count({ where: { centreId: dc.id } }))) {
       for (const [tname, cat, price, tat, prep] of TESTS) await prisma.diagnosticTest.create({ data: { centreId: dc.id, name: tname, category: cat, priceMinor: taka(price * (1 + i * 0.08)), turnaroundHours: tat, preparation: prep } });
     }
-    const du = await user(i === 0 ? 'diagnostic@medtour.demo' : `diagnostic${i + 1}@medtour.demo`, `${pick(FIRST, i + 9)} ${pick(LAST, i + 2)} (Lab Manager)`, ['diagnostic_admin', 'lab_operator']);
+    const du = await user(i === 0 ? 'diagnostic@revibecare.demo' : `diagnostic${i + 1}@revibecare.demo`, `${pick(FIRST, i + 9)} ${pick(LAST, i + 2)} (Lab Manager)`, ['diagnostic_admin', 'lab_operator']);
     await member(du.id, o.id, 'org_admin', 'Lab Manager');
   }
 
@@ -243,11 +243,11 @@ async function main() {
     const name = ['Bridge Care Medical Travel', 'Sonar Bangla Health Tours', 'Bay Health Connect'][i];
     const o = await org('agency', name, 'BD', pick(['Dhaka', 'Chattogram', 'Sylhet'], i));
     await prisma.agency.upsert({ where: { orgId: o.id }, update: {}, create: { orgId: o.id, licenseNo: `TRL-${2200 + i}` } });
-    const owner = await user(i === 0 ? 'agency@medtour.demo' : `agency${i + 1}@medtour.demo`, `${pick(FIRST, i + 13)} ${pick(LAST, i + 6)} (Agency Owner)`, ['agency_owner']);
+    const owner = await user(i === 0 ? 'agency@revibecare.demo' : `agency${i + 1}@revibecare.demo`, `${pick(FIRST, i + 13)} ${pick(LAST, i + 6)} (Agency Owner)`, ['agency_owner']);
     await member(owner.id, o.id, 'org_owner', 'Managing Director');
     const agentsPer = i === 0 ? 4 : 2;
     for (let j = 0; j < agentsPer; j++) {
-      const email = i === 0 && j === 0 ? 'agent@medtour.demo' : `agent${i + 1}-${j + 1}@medtour.demo`;
+      const email = i === 0 && j === 0 ? 'agent@revibecare.demo' : `agent${i + 1}-${j + 1}@revibecare.demo`;
       const a = await user(email, `${pick(FIRST, i * 4 + j + 15)} ${pick(LAST, j + 8)} (Agent)`, ['agent']);
       await member(a.id, o.id, 'org_member', 'Patient Relationship Agent');
       await prisma.agentProfile.upsert({ where: { userId: a.id }, update: {}, create: { userId: a.id, agencyOrgId: o.id } });
@@ -257,7 +257,7 @@ async function main() {
   // ── affiliates: 15 in an approved 3-level tree ──
   const affiliates = [];
   for (let i = 0; i < 15; i++) {
-    const email = i === 0 ? 'affiliate@medtour.demo' : `affiliate${i + 1}@medtour.demo`;
+    const email = i === 0 ? 'affiliate@revibecare.demo' : `affiliate${i + 1}@revibecare.demo`;
     const u = await user(email, `${pick(FIRST, i + 17)} ${pick(LAST, i + 10)}`, ['affiliate']);
     const a = await prisma.affiliate.upsert({ where: { userId: u.id }, update: {}, create: { userId: u.id, code: `MTDEMO${String(i + 1).padStart(2, '0')}`, category: pick(['independent_agent', 'consultant', 'student', 'nurse', 'corporate'], i), status: 'active', kycStatus: i < 10 ? 'verified' : 'pending' } });
     affiliates.push(a);
@@ -307,7 +307,7 @@ async function main() {
         await prisma.insuranceProduct.create({ data: { providerId: prov.id, name, type, coverageMinor: taka(cover), baseAnnualPremiumMinor: taka(premium), coversAbroad: abroad, coverages: ['Hospitalisation', 'Surgery', ...(abroad ? ['Treatment abroad (network hospitals)'] : [])], exclusions: ['Pre-existing conditions in first 2 years', 'Cosmetic procedures'] } });
       }
     }
-    const iu = await user(i === 0 ? 'insurer@medtour.demo' : `insurer${i + 1}@medtour.demo`, `${pick(FIRST, i + 19)} ${pick(LAST, i + 12)} (Underwriter)`, ['insurer_rep']);
+    const iu = await user(i === 0 ? 'insurer@revibecare.demo' : `insurer${i + 1}@revibecare.demo`, `${pick(FIRST, i + 19)} ${pick(LAST, i + 12)} (Underwriter)`, ['insurer_rep']);
     await member(iu.id, o.id, 'org_member', 'Underwriter');
   }
   const banks = [
@@ -323,13 +323,13 @@ async function main() {
         await prisma.loanProduct.create({ data: { bankId: bank.id, name, annualRatePercent: rate, minAmountMinor: taka(min), maxAmountMinor: taka(max), minMonths: minM, maxMonths: maxM, requirements: ['NID', 'Salary certificate / income proof', '6 months bank statement', 'Hospital estimate or quotation'] } });
       }
     }
-    const bu = await user(i === 0 ? 'bank@medtour.demo' : `bank${i + 1}@medtour.demo`, `${pick(FIRST, i + 21)} ${pick(LAST, i + 13)} (Credit Officer)`, ['bank_rep']);
+    const bu = await user(i === 0 ? 'bank@revibecare.demo' : `bank${i + 1}@revibecare.demo`, `${pick(FIRST, i + 21)} ${pick(LAST, i + 13)} (Credit Officer)`, ['bank_rep']);
     await member(bu.id, o.id, 'org_member', 'Credit Officer');
   }
 
   // ── CMS ──
   for (const [slug, title, body] of [
-    ['about', 'About MedTour', 'MedTour connects patients in Bangladesh with verified doctors, diagnostic centres and international hospitals. (Demo content.)'],
+    ['about', 'About ReVibe Care', 'ReVibe Care connects patients in Bangladesh with verified doctors, diagnostic centres and international hospitals. (Demo content.)'],
     ['ai-policy', 'How we use AI', 'AI features give general guidance and clinician-reviewed suggestions. They never diagnose, prescribe or decide where you are treated.'],
     ['privacy', 'Privacy', 'Your medical records are shared only with your consent. Every access is logged.'],
   ]) await prisma.cmsPage.upsert({ where: { slug }, update: {}, create: { slug, title, body, published: true } });

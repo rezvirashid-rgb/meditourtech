@@ -10,13 +10,13 @@ function Referral() {
   const sp = useSearchParams();
   const router = useRouter();
   useEffect(() => {
-    window.localStorage.setItem('medtour.ref', code);
+    window.localStorage.setItem('revibe.ref', code);
     api
       .post(`/r/${encodeURIComponent(code)}/click`, { channel: sp.get('via') === 'qr' ? 'qr' : 'link', landingPath: sp.get('to') ?? '/' })
       .catch(() => undefined)
       .finally(() => router.replace(sp.get('to')?.startsWith('/') ? sp.get('to')! : '/'));
   }, [code, sp, router]);
-  return <Loading label="Taking you to MedTour…" />;
+  return <Loading label="Taking you to ReVibe Care…" />;
 }
 
 export default function ReferralPage() {

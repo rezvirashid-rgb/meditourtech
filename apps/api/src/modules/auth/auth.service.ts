@@ -36,8 +36,8 @@ export class AuthService {
     if (recent >= 5) throw new BadRequestException('Too many OTP requests, try again later');
     const code = String(randomInt(100000, 999999));
     await this.prisma.otpChallenge.create({ data: { target: t, codeHash: this.crypto.sha256(`${t}:${code}`), expiresAt: new Date(Date.now() + 5 * 60_000) } });
-    const body = `Your MedTour verification code is ${code}. It expires in 5 minutes.`;
-    if (t.includes('@')) await this.hub.email.send(t, body, 'MedTour verification code');
+    const body = `Your ReVibe Care verification code is ${code}. It expires in 5 minutes.`;
+    if (t.includes('@')) await this.hub.email.send(t, body, 'ReVibe Care verification code');
     else await this.hub.sms.send(t, body);
     const userExists = !!(await this.prisma.user.findFirst({ where: t.includes('@') ? { email: t } : { phone: t } }));
     // In dev/simulated mode the code is returned so the POC can be driven without a real SMS provider.
@@ -181,7 +181,7 @@ export class AuthService {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const secret = authenticator.generateSecret();
     await this.prisma.user.update({ where: { id: userId }, data: { mfaSecret: secret, mfaEnabled: false } });
-    return { secret, otpauthUrl: authenticator.keyuri(user.email ?? user.phone ?? user.id, 'MedTour', secret) };
+    return { secret, otpauthUrl: authenticator.keyuri(user.email ?? user.phone ?? user.id, 'ReVibe Care', secret) };
   }
 
   async mfaEnable(userId: string, code: string) {

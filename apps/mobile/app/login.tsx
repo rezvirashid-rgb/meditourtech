@@ -8,8 +8,8 @@ import { useAuth } from '@/lib/auth';
 import { useAction } from '@/lib/hooks';
 
 const DEMO = [
-  { label: 'Patient', email: 'patient@medtour.demo' },
-  { label: 'Doctor', email: 'doctor@medtour.demo' },
+  { label: 'Patient', email: 'patient@revibecare.demo' },
+  { label: 'Doctor', email: 'doctor@revibecare.demo' },
 ];
 
 export default function Login() {
@@ -35,7 +35,7 @@ export default function Login() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 24, gap: 16, flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 6, marginBottom: 8 }}>
-            <Text style={{ color: colors.turquoise, fontWeight: '700', fontSize: 14, letterSpacing: 1 }}>MEDTOUR</Text>
+            <Text style={{ color: colors.turquoise, fontWeight: '700', fontSize: 14, letterSpacing: 1 }}>REVIBE CARE</Text>
             <Text style={{ color: '#fff', fontSize: 28, fontWeight: '700' }}>Care at home and abroad</Text>
             <Text style={{ color: '#C9D6E3', fontSize: 15 }}>Book doctors, keep your records, and compare treatment options in one place.</Text>
           </View>

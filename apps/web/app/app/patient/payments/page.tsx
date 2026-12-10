@@ -7,7 +7,7 @@ export default function Payments() {
   const p = useApi<any[]>('/payments/mine');
   return (
     <>
-      <PageHeader title="Payments" subtitle="Receipts for everything you have paid through MedTour." />
+      <PageHeader title="Payments" subtitle="Receipts for everything you have paid through ReVibe Care." />
       <Table
         rows={p.data}
         empty="No payments yet."

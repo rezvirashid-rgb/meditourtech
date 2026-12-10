@@ -56,7 +56,7 @@ class SimulatedVideo implements VideoProvider {
   readonly provider = 'simulated';
   readonly simulated = true;
   async createRoom(appointmentId: string) {
-    const roomName = `medtour-${appointmentId}`;
+    const roomName = `revibecare-${appointmentId}`;
     return { roomName, joinUrl: `/video/${roomName}` };
   }
 }

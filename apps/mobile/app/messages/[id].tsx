@@ -34,7 +34,7 @@ export default function Thread() {
             <View key={m.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '80%', backgroundColor: mine ? colors.teal : '#fff', borderRadius: 16, padding: 10, borderWidth: mine ? 0 : 1, borderColor: colors.border, gap: 2 }}>
               {!mine && (
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-                  <Text style={{ color: colors.teal, fontSize: 12, fontWeight: '600' }}>{m.sender?.fullName ?? 'MedTour assistant'}</Text>
+                  <Text style={{ color: colors.teal, fontSize: 12, fontWeight: '600' }}>{m.sender?.fullName ?? 'ReVibe Care assistant'}</Text>
                   {m.kind === 'agent_draft' && <Badge tone="warning">AI draft</Badge>}
                 </View>
               )}

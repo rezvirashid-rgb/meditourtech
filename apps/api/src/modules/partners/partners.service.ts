@@ -61,7 +61,7 @@ export class PartnersService implements OnModuleInit {
     return {
       ...a,
       link,
-      qrDataUrl: await QRCode.toDataURL(`${link}?ch=qr`, { margin: 1, width: 320, color: { dark: '#0B2545', light: '#FFFFFF' } }),
+      qrDataUrl: await QRCode.toDataURL(`${link}?ch=qr`, { margin: 1, width: 320, color: { dark: '#0A2342', light: '#FFFFFF' } }),
       clicks,
       leadsByStatus: Object.fromEntries(leads.map((l) => [l.status, l._count._all])),
       parent: parent ? { code: parent.parent.code, name: parent.parent.user.fullName, approved: !!parent.approvedAt } : null,

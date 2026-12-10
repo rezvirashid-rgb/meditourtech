@@ -1,4 +1,4 @@
-# MedTour: medical tourism & healthcare ecosystem (POC)
+# ReVibe Care: medical tourism & healthcare ecosystem (POC)
 
 A B2C + B2B platform for Bangladesh-first care and treatment abroad (India, Thailand, Singapore,
 Malaysia, UAE). It connects patients, doctors, hospitals, diagnostic centres, agencies, affiliates,
@@ -54,10 +54,10 @@ staff portals stay on the web for now.
 Every account uses the password `Demo@1234`.
 
 `patient@`, `doctor@`, `hospital@`, `diagnostic@`, `agency@`, `agent@`, `affiliate@`, `insurer@`, `bank@`,
-`admin@`, `ops@`, `finance@`, `cm@` (case manager), `support@`, `compliance@` — all `@medtour.demo`.
+`admin@`, `ops@`, `finance@`, `cm@` (case manager), `support@`, `compliance@` — all `@revibecare.demo`.
 
 `patient@` is 66, so insurance products with a maximum age of 65 correctly reject that account. Use
-`patient3@medtour.demo` to try the insurance journey.
+`patient3@revibecare.demo` to try the insurance journey.
 
 ## AI
 
@@ -77,7 +77,7 @@ AI runs on the simulated provider unless `AI_PROVIDER=anthropic` and `ANTHROPIC_
 - The platform does not store card data. Checkout hands off to the payment gateway, and the ledger
   records gateway references only.
 - Commissions come only from qualifying paid services, never from recruiting other affiliates.
-- Insurance and loan decisions belong to the insurer or bank. MedTour facilitates the application and
+- Insurance and loan decisions belong to the insurer or bank. ReVibe Care facilitates the application and
   is not an insurer or lender.
 - The production model assumes the gateway or hospital collects patient funds. Holding third-party
   funds needs a licence.
