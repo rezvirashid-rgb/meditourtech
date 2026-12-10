@@ -309,11 +309,14 @@ model Doctor {
   gender             String?
   bookingsPausedUntil DateTime?
   pauseReason        String?
+  followUpWindowDays Int      @default(7)
   createdAt          DateTime @default(now())
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   exceptions    ScheduleException[]
   reviews       Review[]
+  rxTemplates   RxTemplate[]
+  assistants    DoctorAssistant[]
   favouritedBy  FavouriteDoctor[]
 
   schedules     Schedule[]
@@ -414,10 +417,14 @@ model Appointment {
   refundDueMinor Int?
   reminder24hAt DateTime?
   reminder2hAt  DateTime?
+  completedAt   DateTime?
+  cashPaidMinor Int?
+  walkIn        Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   intake        AppointmentIntake?
   review        Review?
+  visitSummary  VisitSummary?
   familyMember  FamilyMember?  @relation(fields: [familyMemberId], references: [id])
   patient       PatientProfile @relation(fields: [patientId], references: [id])
   doctor        Doctor         @relation(fields: [doctorId], references: [id])
@@ -519,6 +526,7 @@ model TestBooking {
   address       String?
   status        String   @default("booked") // booked | sample_collected | processing | report_ready | cancelled
   referredByDoctorId String?
+  prescriptionId String?
   priceMinor    Int
   paymentStatus String   @default("unpaid")
   createdAt     DateTime @default(now())
@@ -1191,4 +1199,67 @@ model AgentApproval {
   run         AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@index([status, department])
+}
+
+/** Reference list of generic medicines for prescription autocomplete and safety checks (decision support, not exhaustive). */
+model Drug {
+  id            String   @id @default(cuid())
+  name          String   @unique // generic name, lowercase-insensitive search
+  drugClass     String
+  forms         String[]
+  strengths     String[]
+  commonDoses   String[]
+  allergyGroups String[] // e.g. penicillin, nsaid, sulfonamide
+}
+
+/** Curated, non-exhaustive interaction pairs. Matched by generic name or class (either order). */
+model DrugInteraction {
+  id       String @id @default(cuid())
+  a        String
+  b        String
+  severity String // major | moderate | minor
+  note     String
+
+  @@unique([a, b])
+}
+
+model RxTemplate {
+  id             String   @id @default(cuid())
+  doctorId       String
+  name           String
+  diagnosis      String?
+  advice         String?
+  items          Json
+  investigations String[]
+  createdAt      DateTime @default(now())
+  doctor         Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([doctorId])
+}
+
+/** Plain-language visit summary. AI may draft; only the doctor approves; patients see approved text only. */
+model VisitSummary {
+  id            String    @id @default(cuid())
+  appointmentId String    @unique
+  draft         String?
+  body          String?
+  status        String    @default("draft") // draft | approved
+  aiAssisted    Boolean   @default(false)
+  approvedAt    DateTime?
+  approvedById  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+}
+
+/** Front-desk assistant who manages the queue for one doctor. No clinical access. */
+model DoctorAssistant {
+  id        String   @id @default(cuid())
+  doctorId  String
+  userId    String
+  createdAt DateTime @default(now())
+  doctor    Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, userId])
+  @@index([userId])
 }

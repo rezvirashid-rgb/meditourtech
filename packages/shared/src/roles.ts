@@ -10,6 +10,7 @@ export const ROLES = [
   'ai_supervisor',
   'patient',
   'doctor',
+  'doctor_assistant',
   'nurse',
   'affiliate',
   'hospital_admin',
@@ -60,6 +61,7 @@ export function portalForRole(role: Role): Portal {
     case 'patient':
       return 'patient';
     case 'doctor':
+    case 'doctor_assistant':
     case 'nurse':
       return 'doctor';
     case 'hospital_admin':

@@ -1,5 +1,7 @@
 /** Domain events fan out through the outbox to notifications, agents, webhooks and analytics. */
 export const DOMAIN_EVENTS = [
+  'visit_summary.approved',
+  'diagnostic.report_ready',
   'user.registered',
   'record.uploaded',
   'appointment.booked',

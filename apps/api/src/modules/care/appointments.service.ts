@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
-import { assertTransition, AppointmentStatus, cancellationRefund, canReschedule, generateSlots, type AppointmentStatusT } from '@medtour/shared';
+import { assertTransition, AppointmentStatus, cancellationRefund, canReschedule, followUpOpenUntil, generateSlots, isFollowUpOpen, type AppointmentStatusT } from '@medtour/shared';
 import { NotificationsService } from '../../core/notifications.service';
 import { PrismaService } from '../../core/prisma.service';
 import { EventsService } from '../../core/events.service';
@@ -58,6 +58,10 @@ export class AppointmentsService {
     if (b.familyMemberId) {
       const fm = await this.prisma.familyMember.findUnique({ where: { id: b.familyMemberId } });
       if (!fm || fm.patientId !== patientId) throw new BadRequestException('Family member not found on this account');
+    }
+    if (b.followUpOf) {
+      const prev = await this.prisma.appointment.findUnique({ where: { id: b.followUpOf } });
+      if (!prev || prev.patientId !== patientId || prev.doctorId !== doctor.id || prev.status !== 'completed') throw new BadRequestException('A follow-up must refer to a completed visit with the same doctor');
     }
     await this.assertSlotOffered(doctor.id, at, b.mode);
 
@@ -120,8 +124,20 @@ export class AppointmentsService {
       ? await this.prisma.medicalRecord.findMany({ where: { id: { in: a.intake.recordIds }, patientId: a.patientId }, select: { id: true, title: true, type: true, recordDate: true, aiStatus: true } })
       : [];
     if (isDoctor && sharedRecords.length) await this.policy.decidePatientAccess(user, a.patientId, `appointment.intake_records:${id}`, 'treatment');
+    const vs = await this.prisma.visitSummary.findUnique({ where: { appointmentId: id } });
+    // Patients only ever see the doctor-approved text.
+    const visitSummary = vs ? (isDoctor ? vs : vs.status === 'approved' ? { status: vs.status, body: vs.body, approvedAt: vs.approvedAt, aiAssisted: vs.aiAssisted } : null) : null;
+    const thread = a.status === 'completed' ? await this.prisma.thread.findFirst({ where: { subjectType: 'appointment', subjectId: id }, select: { id: true } }) : null;
+    const followUp = {
+      windowDays: a.doctor.followUpWindowDays,
+      openUntil: followUpOpenUntil(a.completedAt, a.doctor.followUpWindowDays),
+      open: a.status === 'completed' && isFollowUpOpen(a.completedAt, a.doctor.followUpWindowDays),
+      threadId: thread?.id ?? null,
+    };
     return {
       ...a,
+      visitSummary,
+      followUp,
       sharedRecords,
       notes: notes.map((n) => ({ id: n.id, createdAt: n.createdAt, aiAssisted: n.aiAssisted, body: this.crypto.decrypt(n.bodyEnc) })),
       queue: await this.queuePosition(a.id),
@@ -188,10 +204,12 @@ export class AppointmentsService {
     const isPatient = a.patient.userId === user.id;
     if (isPatient && to !== 'cancelled') throw new ForbiddenException('Patients can only cancel');
     if (to === 'cancelled') return this.cancel(user, id);
-    if (!isDoctor && !isPatient && !user.roles.some((r) => ['super_admin', 'ops_admin', 'nurse'].includes(r))) throw new ForbiddenException();
+    const isAssistant = !isDoctor && !isPatient && !!(await this.prisma.doctorAssistant.findFirst({ where: { userId: user.id, doctorId: a.doctorId } }));
+    if (isAssistant && !['confirmed', 'checked_in', 'no_show'].includes(to)) throw new ForbiddenException('Front-desk assistants can confirm, check in or mark no-show only');
+    if (!isDoctor && !isPatient && !isAssistant && !user.roles.some((r) => ['super_admin', 'ops_admin', 'nurse'].includes(r))) throw new ForbiddenException();
     assertTransition(AppointmentStatus, a.status as AppointmentStatusT, to);
     const updated = await this.prisma.$transaction(async (tx) => {
-      const u = await tx.appointment.update({ where: { id }, data: { status: to } });
+      const u = await tx.appointment.update({ where: { id }, data: { status: to, ...(to === 'completed' ? { completedAt: new Date() } : {}) } });
       if (to === 'in_consultation') await tx.telemedicineSession.updateMany({ where: { appointmentId: id }, data: { startedAt: new Date() } });
       if (to === 'completed') {
         await tx.telemedicineSession.updateMany({ where: { appointmentId: id }, data: { endedAt: new Date() } });

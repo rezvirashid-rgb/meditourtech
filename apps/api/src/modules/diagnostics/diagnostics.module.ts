@@ -10,7 +10,7 @@ import { CurrentUser, Public, RequirePerms, type AuthUser } from '../../core/aut
 import { ZodPipe } from '../../core/zod.pipe';
 import { orThrow } from '../../core/util';
 
-const BookTest = z.object({ testId: z.string(), scheduledAt: z.string(), homeCollection: z.boolean().default(false), address: z.string().optional(), referredByDoctorId: z.string().optional() });
+const BookTest = z.object({ testId: z.string(), scheduledAt: z.string(), homeCollection: z.boolean().default(false), address: z.string().optional(), referredByDoctorId: z.string().optional(), prescriptionId: z.string().optional() });
 const TestIn = z.object({ name: z.string(), category: z.string(), priceMinor: z.number().int().min(0), turnaroundHours: z.number().int().min(1).optional(), preparation: z.string().optional() });
 const STATUSES = ['booked', 'sample_collected', 'processing', 'report_ready', 'cancelled'] as const;
 
@@ -46,7 +46,14 @@ export class DiagnosticsService {
     const p = orThrow(await this.prisma.patientProfile.findUnique({ where: { userId: user.id } }), 'Patient profile');
     const t = orThrow(await this.prisma.diagnosticTest.findUnique({ where: { id: b.testId } }), 'Test');
     if (b.homeCollection && !b.address) throw new BadRequestException('Address required for home collection');
-    return this.prisma.testBooking.create({ data: { ...b, scheduledAt: new Date(b.scheduledAt), patientId: p.id, centreId: t.centreId, priceMinor: t.priceMinor } });
+    let referredByDoctorId = b.referredByDoctorId;
+    if (b.prescriptionId) {
+      // Booking from a prescription links the report back to the prescribing doctor.
+      const rx = await this.prisma.prescription.findUnique({ where: { id: b.prescriptionId } });
+      if (!rx || rx.patientId !== p.id || !rx.signedAt) throw new BadRequestException('Prescription not found');
+      referredByDoctorId = rx.doctorId;
+    }
+    return this.prisma.testBooking.create({ data: { ...b, referredByDoctorId, scheduledAt: new Date(b.scheduledAt), patientId: p.id, centreId: t.centreId, priceMinor: t.priceMinor } });
   }
 
   async myBookings(user: AuthUser) {
@@ -86,6 +93,14 @@ export class DiagnosticsService {
       const rec = await tx.medicalRecord.create({ data: { patientId: b.patientId, type: 'lab_report', title: b.test.name, recordDate: new Date(), fileId: fo.id, source: 'diagnostic' } });
       await this.events.emit('record.uploaded', { recordId: rec.id, patientId: b.patientId, uploadedBy: user.id }, tx);
     });
+    await this.events.emit('diagnostic.report_ready', { bookingId: id, patientId: b.patientId, referredByDoctorId: b.referredByDoctorId ?? null });
+    if (b.referredByDoctorId) {
+      const doc = await this.prisma.doctor.findUnique({ where: { id: b.referredByDoctorId } });
+      const patientName = (await this.prisma.user.findUnique({ where: { id: b.patient.userId }, select: { fullName: true } }))?.fullName ?? 'your patient';
+      const appt = await this.prisma.appointment.findFirst({ where: { doctorId: b.referredByDoctorId, patientId: b.patientId }, orderBy: { scheduledAt: 'desc' } });
+      // The doctor still opens the report through the normal care-relationship / consent policy.
+      if (doc) await this.notify.notify(doc.userId, { type: 'diagnostic.report_ready', title: `Report ready for ${patientName}`, body: `${b.test.name} you ordered is ready.`, link: appt ? `/app/doctor/appointments/${appt.id}` : '/app/doctor', channels: ['in_app'] });
+    }
     await this.notify.notify(b.patient.userId, { type: 'diagnostic.report_ready', title: 'Your test report is ready', body: `${b.test.name} report is now in your health records.`, link: '/app/patient/records', channels: ['in_app', 'sms'] });
     return { ok: true };
   }

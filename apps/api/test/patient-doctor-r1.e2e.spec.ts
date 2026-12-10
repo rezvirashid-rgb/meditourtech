@@ -154,10 +154,14 @@ describe('R1 doctor availability', () => {
     const svc = app.get(AppointmentsService);
     process.env.OUTBOX_DISPATCH = 'true';
     const at = new Date(a.scheduledAt).getTime();
+    const prisma = app.get(PrismaService);
     const sent1 = await svc.sendReminders(at - 90 * 60_000); // inside 2h window
-    const sent2 = await svc.sendReminders(at - 80 * 60_000);
+    const first = (await prisma.appointment.findUniqueOrThrow({ where: { id: a.id } })).reminder2hAt;
+    await svc.sendReminders(at - 80 * 60_000); // other nearby appointments may be reminded; this one must not be again
+    const second = (await prisma.appointment.findUniqueOrThrow({ where: { id: a.id } })).reminder2hAt;
     process.env.OUTBOX_DISPATCH = 'false';
     expect(sent1).toBeGreaterThanOrEqual(1);
-    expect(sent2).toBe(0);
+    expect(first).toBeTruthy();
+    expect(second?.getTime()).toBe(first?.getTime());
   });
 });

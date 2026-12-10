@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { PrismaService } from '../../core/prisma.service';
 import { EventsService } from '../../core/events.service';
@@ -6,19 +6,32 @@ import { AuditService } from '../../core/audit.service';
 import { PolicyService } from '../../core/policy.service';
 import type { AuthUser } from '../../core/auth.decorators';
 import { orThrow } from '../../core/util';
+import { ConsultService } from './consult.service';
 
 export type RxItem = { drug: string; dose?: string; frequency?: string; duration?: string; instructions?: string };
 
 @Injectable()
 export class PrescriptionsService {
-  constructor(private prisma: PrismaService, private events: EventsService, private audit: AuditService, private policy: PolicyService) {}
+  constructor(private prisma: PrismaService, private events: EventsService, private audit: AuditService, private policy: PolicyService, private consult: ConsultService) {}
+
+  /** Signing is blocked on an allergy hit unless the doctor overrides with a reason (audited). Interactions only warn. */
+  private async safetyGate(user: AuthUser, patientId: string, items: RxItem[], allergyOverrideReason: string | undefined, rxRef: string) {
+    const check = await this.consult.checkForPatient(patientId, items);
+    if (check.blocking) {
+      if (!allergyOverrideReason || allergyOverrideReason.trim().length < 5)
+        throw new UnprocessableEntityException({ message: 'Possible allergy conflict. Review the warning and give an override reason to sign.', code: 'RX_ALLERGY_BLOCK', check });
+      await this.audit.log(user.id, 'prescription.allergy_override', 'Prescription', rxRef, { reason: allergyOverrideReason.trim(), allergies: check.allergies });
+    }
+    return check;
+  }
 
   async create(
     user: AuthUser,
-    b: { appointmentId: string; diagnosis?: string; advice?: string; followUpDate?: string; items: RxItem[]; investigations?: string[]; sign: boolean },
+    b: { appointmentId: string; diagnosis?: string; advice?: string; followUpDate?: string; items: RxItem[]; investigations?: string[]; sign: boolean; allergyOverrideReason?: string },
   ) {
     const a = orThrow(await this.prisma.appointment.findUnique({ where: { id: b.appointmentId }, include: { doctor: true, patient: true } }), 'Appointment');
     if (a.doctor.userId !== user.id) throw new ForbiddenException('Only the treating doctor can prescribe');
+    if (b.sign) await this.safetyGate(user, a.patientId, b.items, b.allergyOverrideReason, `appointment:${a.id}`);
     const rx = await this.prisma.$transaction(async (tx) => {
       const r = await tx.prescription.create({
         data: {
@@ -40,10 +53,11 @@ export class PrescriptionsService {
     return rx;
   }
 
-  async sign(user: AuthUser, id: string) {
+  async sign(user: AuthUser, id: string, allergyOverrideReason?: string) {
     const rx = orThrow(await this.prisma.prescription.findUnique({ where: { id }, include: { doctor: true, patient: true } }), 'Prescription');
     if (rx.doctor.userId !== user.id) throw new ForbiddenException();
     if (rx.signedAt) return rx;
+    await this.safetyGate(user, rx.patientId, rx.items as RxItem[], allergyOverrideReason, id);
     const r = await this.prisma.prescription.update({ where: { id }, data: { signedAt: new Date() } });
     await this.events.emit('prescription.issued', { prescriptionId: id, patientUserId: rx.patient.userId, followUpDate: rx.followUpDate?.toISOString() ?? null });
     await this.audit.log(user.id, 'prescription.sign', 'Prescription', id);

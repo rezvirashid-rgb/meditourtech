@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { can } from '@medtour/shared';
+import { can, followUpOpenUntil, isFollowUpOpen } from '@medtour/shared';
 import { PrismaService } from '../../core/prisma.service';
 import { EventsService } from '../../core/events.service';
 import { NotificationsService } from '../../core/notifications.service';
@@ -85,6 +85,7 @@ export class CommsService {
 
   async post(user: AuthUser, threadId: string, body: string) {
     await this.assertParticipant(user, threadId);
+    await this.assertFollowUpWindow(user, threadId);
     const msg = await this.prisma.$transaction(async (tx) => {
       const m = await tx.message.create({ data: { threadId, senderId: user.id, body }, include: { sender: { select: { id: true, fullName: true } } } });
       await this.events.emit('message.posted', { threadId, messageId: m.id, senderId: user.id }, tx);
@@ -95,6 +96,18 @@ export class CommsService {
     for (const p of parts) this.realtime.toUser(p.userId, 'message', msg);
     await this.notifications.notifyMany(parts.map((p) => p.userId), { type: 'message', title: `${user.fullName} · ${thread.title}`, body: body.slice(0, 140), link: `/app/messages/${threadId}` });
     return msg;
+  }
+
+  /** Appointment follow-up threads: the patient can write until completedAt + the doctor's window; the doctor can always reply. */
+  private async assertFollowUpWindow(user: AuthUser, threadId: string) {
+    const t = await this.prisma.thread.findUnique({ where: { id: threadId } });
+    if (t?.subjectType !== 'appointment' || !t.subjectId) return;
+    const a = await this.prisma.appointment.findUnique({ where: { id: t.subjectId }, include: { doctor: true } });
+    if (!a || a.doctor.userId === user.id) return;
+    if (!isFollowUpOpen(a.completedAt, a.doctor.followUpWindowDays)) {
+      const until = followUpOpenUntil(a.completedAt, a.doctor.followUpWindowDays);
+      throw new BadRequestException(`The follow-up window for this visit ${until ? `closed on ${until.toISOString().slice(0, 10)}` : 'is not open'}. Please book a follow-up visit.`);
+    }
   }
 
   // ───────── notifications ─────────

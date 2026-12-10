@@ -51,6 +51,7 @@ const DoctorProfile = z.object({
   consultationFeeMinor: z.number().int().min(0).optional(),
   onlineFeeMinor: z.number().int().min(0).optional(),
   avgConsultMinutes: z.number().int().min(5).max(120).optional(),
+  followUpWindowDays: z.number().int().min(0).max(30).optional(),
 });
 const Schedules = z.array(
   z.object({
@@ -81,6 +82,7 @@ const Rx = z.object({
   items: z.array(z.object({ drug: z.string().min(1), dose: z.string().optional(), frequency: z.string().optional(), duration: z.string().optional(), instructions: z.string().optional() })),
   investigations: z.array(z.string()).optional(),
   sign: z.boolean().default(false),
+  allergyOverrideReason: z.string().max(500).optional(),
 });
 const Referral = z.object({
   patientId: z.string(),
@@ -252,8 +254,8 @@ export class CareController {
 
   @Post('prescriptions/:id/sign')
   @RequirePerms('prescriptions.sign')
-  signRx(@CurrentUser() u: AuthUser, @Param('id') id: string) {
-    return this.rx.sign(u, id);
+  signRx(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(z.object({ allergyOverrideReason: z.string().max(500).optional() }))) b: { allergyOverrideReason?: string }) {
+    return this.rx.sign(u, id, b.allergyOverrideReason);
   }
 
   @Get('prescriptions/mine')

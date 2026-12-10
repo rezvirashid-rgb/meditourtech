@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentUser, RequirePerms, type AuthUser } from '../../core/auth.decorators';
@@ -7,8 +7,10 @@ import { CareModule } from '../care/care.module';
 import { AiGateway } from './ai.gateway';
 import { AgentsService } from './agents.service';
 import { ClinicalAiService } from './clinical-ai.service';
+import { VisitSummaryService } from './visit-summary.service';
 
 const NavigatorIn = z.object({ symptoms: z.string().min(3).max(4000), age: z.number().int().min(0).max(120).optional(), gender: z.string().optional(), durationDays: z.number().int().min(0).optional() });
+const SummaryText = z.object({ text: z.string().min(10).max(6000) });
 const ClinicalIn = z.object({ patientId: z.string(), appointmentId: z.string().optional(), question: z.string().max(2000).optional() });
 const ReviewIn = z.object({ outcome: z.enum(['accepted', 'edited', 'rejected']), edited: z.unknown().optional() });
 const DecideIn = z.object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(1000).optional(), editedInput: z.unknown().optional() });
@@ -24,7 +26,32 @@ const AgentPatch = z.object({
 @ApiBearerAuth()
 @Controller('ai')
 class AiController {
-  constructor(private agents: AgentsService, private clinical: ClinicalAiService, private gateway: AiGateway) {}
+  constructor(private agents: AgentsService, private clinical: ClinicalAiService, private gateway: AiGateway, private summaries: VisitSummaryService) {}
+
+  // ── doctor-approved visit summary (AI drafts, doctor approves) ──
+  @RequirePerms('clinical.write')
+  @Get('visit-summary/:appointmentId')
+  getSummary(@CurrentUser() u: AuthUser, @Param('appointmentId') id: string) {
+    return this.summaries.get(u, id);
+  }
+
+  @RequirePerms('clinical.write')
+  @Post('visit-summary/:appointmentId/draft')
+  draftSummary(@CurrentUser() u: AuthUser, @Param('appointmentId') id: string) {
+    return this.summaries.draft(u, id);
+  }
+
+  @RequirePerms('clinical.write')
+  @Put('visit-summary/:appointmentId')
+  editSummary(@CurrentUser() u: AuthUser, @Param('appointmentId') id: string, @Body(new ZodPipe(SummaryText)) b: z.infer<typeof SummaryText>) {
+    return this.summaries.edit(u, id, b.text);
+  }
+
+  @RequirePerms('clinical.write')
+  @Post('visit-summary/:appointmentId/approve')
+  approveSummary(@CurrentUser() u: AuthUser, @Param('appointmentId') id: string) {
+    return this.summaries.approve(u, id);
+  }
 
   @Get('status')
   status() {
@@ -104,7 +131,7 @@ class AiController {
 @Module({
   imports: [CareModule],
   controllers: [AiController],
-  providers: [AiGateway, AgentsService, ClinicalAiService],
+  providers: [AiGateway, AgentsService, ClinicalAiService, VisitSummaryService],
   exports: [AiGateway, AgentsService],
 })
 export class AiModule {}

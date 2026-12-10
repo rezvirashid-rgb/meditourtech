@@ -5,6 +5,7 @@
  */
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { DRUGS, INTERACTIONS } from './drugs-data';
 
 const prisma = new PrismaClient();
 const PASSWORD = 'Demo@1234';
@@ -363,6 +364,40 @@ async function main() {
     const day = (n: number) => new Date(Date.now() + 6 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
     await prisma.scheduleException.create({ data: { doctorId: doctors[3].id, startDate: day(2), endDate: day(5), reason: 'Attending a medical conference' } });
   }
+
+  // ── Release 2: prescribing reference data, templates, assistant ──
+  for (const [name, drugClass, forms, strengths, commonDoses, allergyGroups] of DRUGS)
+    await prisma.drug.upsert({ where: { name }, update: { drugClass, forms, strengths, commonDoses, allergyGroups }, create: { name, drugClass, forms, strengths, commonDoses, allergyGroups } });
+  for (const [a, b, severity, note] of INTERACTIONS) await prisma.drugInteraction.upsert({ where: { a_b: { a, b } }, update: { severity, note }, create: { a, b, severity, note } });
+  if (!(await prisma.rxTemplate.count({ where: { doctorId: doctors[0].id } }))) {
+    await prisma.rxTemplate.create({
+      data: {
+        doctorId: doctors[0].id,
+        name: 'Viral fever (adult)',
+        diagnosis: 'Acute viral fever',
+        advice: 'Drink plenty of fluids and rest. Come back if fever lasts more than 3 days, or with rash, bleeding or breathing difficulty.',
+        items: [
+          { drug: 'Paracetamol 500 mg', dose: '1 tab', frequency: '3 times daily', duration: '5 days', instructions: 'After food' },
+          { drug: 'Cetirizine 10 mg', dose: '1 tab', frequency: 'at night', duration: '5 days', instructions: '' },
+        ],
+        investigations: ['CBC', 'Dengue NS1'],
+      },
+    });
+    await prisma.rxTemplate.create({
+      data: {
+        doctorId: doctors[0].id,
+        name: 'Hypertension follow-up',
+        diagnosis: 'Essential hypertension',
+        advice: 'Reduce salt, walk 30 minutes daily, check BP at home and keep a log.',
+        items: [{ drug: 'Amlodipine 5 mg', dose: '1 tab', frequency: 'once daily', duration: '30 days', instructions: 'Morning' }],
+        investigations: ['Lipid profile', 'Serum creatinine'],
+      },
+    });
+  }
+  const assistant = await user('assistant@revibecare.demo', 'Rina Akter (Front desk)', ['doctor_assistant']);
+  await prisma.doctorAssistant.upsert({ where: { doctorId_userId: { doctorId: doctors[0].id, userId: assistant.id } }, update: {}, create: { doctorId: doctors[0].id, userId: assistant.id } });
+  // Backfill completedAt for completed visits seeded before Release 2.
+  await prisma.$executeRawUnsafe(`UPDATE "Appointment" SET "completedAt" = "scheduledAt" + interval '20 minutes' WHERE status = 'completed' AND "completedAt" IS NULL`);
 
   // ── CMS ──
   for (const [slug, title, body] of [
