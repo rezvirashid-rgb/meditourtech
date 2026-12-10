@@ -327,6 +327,43 @@ async function main() {
     await member(bu.id, o.id, 'org_member', 'Credit Officer');
   }
 
+  // ── Release 1: doctor gender for filters, verified reviews from completed visits, one doctor on leave ──
+  const REVIEW_TEXTS = [
+    'Listened carefully and explained the test results in simple Bangla. Waiting time was short.',
+    'Very thorough. Clear prescription and follow-up plan.',
+    'Video call was smooth and the doctor reviewed my old reports before the call.',
+    'Good doctor but the chamber was running about 30 minutes late.',
+    'Kind and patient with my mother. Recommended.',
+    null,
+  ];
+  for (let i = 0; i < doctors.length; i++) {
+    const d = doctors[i];
+    await prisma.doctor.update({ where: { id: d.id }, data: { gender: (i + 3) % 25 % 2 === 0 ? 'male' : 'female' } });
+    if (i >= 12 || d.verificationStatus !== 'verified' || (await prisma.review.count({ where: { doctorId: d.id } }))) continue;
+    const n = 2 + (i % 4);
+    for (let k = 0; k < n; k++) {
+      const p = patients[1 + ((i * 3 + k) % (patients.length - 1))]; // the main demo patient keeps a clean history
+      const at = new Date(Date.now() - (3 + k * 4 + i) * 86400_000);
+      at.setUTCHours(5, 0, 0, 0);
+      const a = await prisma.appointment.create({ data: { patientId: p.id, doctorId: d.id, scheduledAt: at, mode: k % 2 ? 'online' : 'in_person', status: 'completed', feeMinor: d.consultationFeeMinor, paymentStatus: 'paid', tokenNumber: k + 1 } });
+      const rating = [5, 5, 4, 5, 3, 4][(i + k) % 6];
+      await prisma.review.create({ data: { appointmentId: a.id, doctorId: d.id, patientId: p.id, rating, text: REVIEW_TEXTS[(i + k) % REVIEW_TEXTS.length], createdAt: new Date(at.getTime() + 86400_000) } });
+    }
+    const agg = await prisma.review.aggregate({ where: { doctorId: d.id }, _avg: { rating: true }, _count: true });
+    await prisma.doctor.update({ where: { id: d.id }, data: { reviewCount: agg._count, rating: Math.round((agg._avg.rating ?? 0) * 10) / 10 } });
+  }
+  for (const d of doctors) if (d.verificationStatus === 'verified' && !(await prisma.review.count({ where: { doctorId: d.id } }))) await prisma.doctor.update({ where: { id: d.id }, data: { reviewCount: 0, rating: 0 } });
+  // The main demo patient has one completed, not-yet-reviewed visit so the review flow can be tried.
+  if (!(await prisma.appointment.count({ where: { patientId: patients[0].id, doctorId: doctors[2].id, status: 'completed' } }))) {
+    const at = new Date(Date.now() - 2 * 86400_000);
+    at.setUTCHours(11, 0, 0, 0);
+    await prisma.appointment.create({ data: { patientId: patients[0].id, doctorId: doctors[2].id, scheduledAt: at, mode: 'online', status: 'completed', feeMinor: doctors[2].onlineFeeMinor, paymentStatus: 'paid', tokenNumber: 1, reason: 'Follow-up on blood pressure' } });
+  }
+  if (!(await prisma.scheduleException.count({ where: { doctorId: doctors[3].id } }))) {
+    const day = (n: number) => new Date(Date.now() + 6 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
+    await prisma.scheduleException.create({ data: { doctorId: doctors[3].id, startDate: day(2), endDate: day(5), reason: 'Attending a medical conference' } });
+  }
+
   // ── CMS ──
   for (const [slug, title, body] of [
     ['about', 'About ReVibe Care', 'ReVibe Care connects patients in Bangladesh with verified doctors, diagnostic centres and international hospitals. (Demo content.)'],

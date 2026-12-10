@@ -37,16 +37,19 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = useCallback(async (fn: () => Promise<unknown>) => {
+  const [ok, setOk] = useState<string | null>(null);
+  const run = useCallback(async (fn: () => Promise<unknown>, success?: string) => {
     setBusy(true);
     setError(null);
+    setOk(null);
     try {
       await fn();
+      if (success) setOk(success);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }, []);
-  return { busy, error, run, setError };
+  return { busy, error, ok, run, setError };
 }

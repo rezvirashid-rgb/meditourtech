@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { AppointmentStatus, nextStates } from '@medtour/shared';
 import { AiSummary, ReviewBar, type RecordSummary } from '@/components/clinical';
 import { NEXT_LABEL } from '@/components/doctor';
+import { IntakeSummary } from '@/components/care';
 import { AiNotice, Alert, Badge, Button, Card, Divider, H1, Input, Loading, P, Row, Screen, SectionLabel, SimulatedBadge, StatusChip, colors } from '@/components/ui';
 import { api, fmtDate, fmtDay, notify } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
@@ -24,6 +25,7 @@ export default function Consult() {
         <Row><View style={{ flex: 1 }}><H1>{x.patient.user.fullName}</H1></View><StatusChip status={x.status} /></Row>
         <P muted>{fmtDate(x.scheduledAt)} · {x.mode === 'online' ? 'Video' : 'Chamber'} · token {x.tokenNumber ?? '—'}</P>
         {x.reason && <P small>Reason: {x.reason}</P>}
+        {x.familyMember && <P small>Patient: {x.familyMember.fullName} ({x.familyMember.relation} of {x.patient.user.fullName})</P>}
         <Row wrap>
           {moves.map((s) => <Button key={s} small variant="secondary" title={NEXT_LABEL[s] ?? s} busy={a.busy} onPress={() => a.run(async () => { await api.post(`/appointments/${x.id}/status`, { status: s }); ap.reload(); })} />)}
           {x.mode === 'online' && <Button small variant="secondary" title="Start video" onPress={() => notify('Video consultation', 'Video calls are simulated in this demo.')} />}
@@ -31,6 +33,7 @@ export default function Consult() {
         {x.mode === 'online' && <SimulatedBadge text="SIMULATED VIDEO" />}
         <Alert>{a.error ?? summary.error}</Alert>
       </Card>
+      <Card title="Pre-visit form"><IntakeSummary appt={x} /></Card>
       <History s={summary.data} />
       <Assistant patientId={x.patientId} appointmentId={x.id} />
       <Notes appt={x} reload={ap.reload} />

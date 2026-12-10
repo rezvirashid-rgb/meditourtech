@@ -17,7 +17,16 @@ export interface DoctorCard {
   bio: string | null;
   bmdcNumber?: string | null;
   user: { fullName: string };
-  schedules: { weekday: number; startTime: string; endTime: string; mode: string; location: string | null }[];
+  schedules: { weekday: number; startTime: string; endTime: string; mode: string; location: string | null; maxPatients?: number | null }[];
+  reviewCount: number;
+  gender?: string | null;
+  nextSlot?: { time: string; mode: string; location: string | null } | null;
+  isFavourite?: boolean;
+  onLeave?: boolean;
+  bookingsPausedUntil?: string | null;
+  pauseReason?: string | null;
+  exceptions?: { id: string; startDate: string; endDate: string; reason: string | null }[];
+  ratingBreakdown?: Record<string, number>;
 }
 
 export interface HospitalCard {

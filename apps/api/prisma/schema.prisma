@@ -219,6 +219,7 @@ model FamilyMember {
   notes       String?
   createdAt   DateTime  @default(now())
   patient     PatientProfile @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
 }
 
 model MedicalCondition {
@@ -304,8 +305,16 @@ model Doctor {
   avgConsultMinutes  Int      @default(15)
   verificationStatus String   @default("pending")
   rating             Float    @default(4.5)
+  reviewCount        Int      @default(0)
+  gender             String?
+  bookingsPausedUntil DateTime?
+  pauseReason        String?
   createdAt          DateTime @default(now())
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  exceptions    ScheduleException[]
+  reviews       Review[]
+  favouritedBy  FavouriteDoctor[]
 
   schedules     Schedule[]
   appointments  Appointment[]
@@ -323,7 +332,64 @@ model Schedule {
   mode       String @default("both") // in_person | online | both
   location   String?
   slotMinutes Int   @default(15)
+  maxPatients Int?  // cap per session; null = every slot
   doctor     Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+}
+
+/** Leave, holidays and conferences: no slots are offered between startDate and endDate (inclusive, Asia/Dhaka dates). */
+model ScheduleException {
+  id        String   @id @default(cuid())
+  doctorId  String
+  startDate String // YYYY-MM-DD
+  endDate   String
+  reason    String?
+  createdAt DateTime @default(now())
+  doctor    Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([doctorId, startDate])
+}
+
+/** Verified review: one per completed appointment, written by the patient who attended. */
+model Review {
+  id            String    @id @default(cuid())
+  appointmentId String    @unique
+  doctorId      String
+  patientId     String
+  rating        Int
+  text          String?
+  reply         String?
+  repliedAt     DateTime?
+  status        String    @default("published") // published | hidden
+  createdAt     DateTime  @default(now())
+  doctor        Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([doctorId, createdAt])
+}
+
+model FavouriteDoctor {
+  id        String   @id @default(cuid())
+  userId    String
+  doctorId  String
+  createdAt DateTime @default(now())
+  doctor    Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, doctorId])
+}
+
+/** Pre-visit intake. Records listed here are shared with the treating doctor under consentId. */
+model AppointmentIntake {
+  id            String   @id @default(cuid())
+  appointmentId String   @unique
+  symptoms      String
+  duration      String?
+  currentMeds   String?
+  questions     String?
+  recordIds     String[]
+  consentId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
 }
 
 model Appointment {
@@ -341,8 +407,18 @@ model Appointment {
   tokenNumber   Int?
   followUpOf    String?
   bookedById    String?
+  rescheduledFrom DateTime?
+  rescheduleCount Int     @default(0)
+  cancelledAt   DateTime?
+  cancelReason  String?
+  refundDueMinor Int?
+  reminder24hAt DateTime?
+  reminder2hAt  DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+  intake        AppointmentIntake?
+  review        Review?
+  familyMember  FamilyMember?  @relation(fields: [familyMemberId], references: [id])
   patient       PatientProfile @relation(fields: [patientId], references: [id])
   doctor        Doctor         @relation(fields: [doctorId], references: [id])
   telemedicine  TelemedicineSession?

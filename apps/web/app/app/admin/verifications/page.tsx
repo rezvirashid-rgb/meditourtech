@@ -23,7 +23,7 @@ export default function Verifications() {
       <Alert tone="error">{a.error}</Alert>
       <Card title="Doctors (BMDC check)" className="mt-4">
         <Table rows={q.data.doctors} empty="No doctors waiting." columns={[
-          { key: 'n', header: 'Doctor', render: (r) => <>{r.title} {r.user.fullName}<div className="text-xs text-muted">{r.user.email ?? r.user.phone}</div></> },
+          { key: 'n', header: 'Doctor', render: (r) => <>{r.user.fullName}<div className="text-xs text-muted">{r.user.email ?? r.user.phone}</div></> },
           { key: 'b', header: 'BMDC no.', render: (r) => r.bmdcNumber ?? <span className="text-error">missing</span> },
           { key: 's', header: 'Specialties', render: (r) => r.specialties.join(', ') },
           { key: 'q', header: 'Qualifications', render: (r) => r.qualifications.join(', ') },

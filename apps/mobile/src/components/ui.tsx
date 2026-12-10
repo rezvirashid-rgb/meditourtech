@@ -82,7 +82,7 @@ export function Input({ label: l, ...props }: TextInputProps & { label?: string 
   return (
     <View style={{ gap: 4 }}>
       {l && <Text style={s.label}>{l}</Text>}
-      <TextInput placeholderTextColor="#9AA5B1" {...props} style={[s.input, props.multiline && { minHeight: 84, textAlignVertical: 'top' }, props.style]} />
+      <TextInput placeholderTextColor="#9AA5B1" accessibilityLabel={l ?? props.placeholder} {...props} style={[s.input, props.multiline && { minHeight: 84, textAlignVertical: 'top' }, props.style]} />
     </View>
   );
 }

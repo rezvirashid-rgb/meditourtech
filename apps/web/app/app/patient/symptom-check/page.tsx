@@ -69,7 +69,7 @@ export default function SymptomCheck() {
             <Card title="Questions to ask your doctor"><ul className="list-disc space-y-1 pl-5 text-sm">{r.questionsToAskDoctor.map((q) => <li key={q}>{q}</li>)}</ul></Card>
             {r.doctors.length > 0 && (
               <Card title="Available doctors">
-                <div className="space-y-2">{r.doctors.map((d) => <Link key={d.id} href={`/doctors/${d.slug}`} className="block rounded-xl border border-line p-3 text-sm hover:border-teal"><b>{d.title} {d.user.fullName}</b> · {d.specialties.join(', ')}<div className="text-xs text-muted">{d.hospitalAffiliation}</div></Link>)}</div>
+                <div className="space-y-2">{r.doctors.map((d) => <Link key={d.id} href={`/doctors/${d.slug}`} className="block rounded-xl border border-line p-3 text-sm hover:border-teal"><b>{d.user.fullName}</b> · {d.specialties.join(', ')}<div className="text-xs text-muted">{d.hospitalAffiliation}</div></Link>)}</div>
               </Card>
             )}
           </div>

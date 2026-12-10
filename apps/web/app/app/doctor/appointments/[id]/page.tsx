@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Bot, FileDown, Plus, Trash2, Video } from 'lucide-react';
 import { AppointmentStatus, SPECIALTIES, nextStates } from '@medtour/shared';
 import { AiSummary, ReviewBar, openRxPdf } from '@/components/clinical';
+import { IntakeSummary } from '@/components/care';
 import { AiNotice, Alert, Badge, Button, Card, Field, Input, Loading, PageHeader, Select, SimulatedBadge, StatusChip, Textarea, fmtDate, fmtDay } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
@@ -30,11 +31,14 @@ export default function Consult() {
             <StatusChip status={x.status} />
             {x.mode === 'online' && <Button variant="secondary" onClick={() => alert('Video calls are simulated in this demo.')}><Video className="h-4 w-4" />Start video <SimulatedBadge /></Button>}
             {moves.map((s) => <Button key={s} variant="secondary" busy={a.busy} onClick={() => a.run(async () => { await api.post(`/appointments/${x.id}/status`, { status: s }); ap.reload(); })}>{s.replace(/_/g, ' ')}</Button>)}
+            {['booked', 'confirmed'].includes(x.status) && <Button variant="ghost" busy={a.busy} onClick={() => { const reason = prompt('Reason for cancelling (shared with the patient)'); if (reason !== null) a.run(async () => { await api.post(`/appointments/${x.id}/cancel`, { reason: reason || undefined }); ap.reload(); }); }}>Cancel (full refund)</Button>}
           </>
         }
       />
       <Alert tone="error">{a.error ?? summary.error}</Alert>
       {x.reason && <Alert>Reason for visit: {x.reason}</Alert>}
+      {x.familyMember && <Alert>Patient: {x.familyMember.fullName} ({x.familyMember.relation} of {x.patient.user.fullName})</Alert>}
+      {x.rescheduledFrom && <p className="text-sm text-muted">Rescheduled by the patient from {fmtDate(x.rescheduledFrom)}.</p>}
       <div className="mt-4 grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Notes appt={x} reload={ap.reload} />
@@ -42,6 +46,7 @@ export default function Consult() {
           <Refer patientId={x.patientId} />
         </div>
         <div className="space-y-6">
+          <Card title="Pre-visit form"><IntakeSummary appt={x} /></Card>
           <Assistant patientId={x.patientId} appointmentId={x.id} />
           <PatientSummary s={summary.data} />
         </div>

@@ -59,6 +59,18 @@ Every account uses the password `Demo@1234`.
 `patient@` is 66, so insurance products with a maximum age of 65 correctly reject that account. Use
 `patient3@revibecare.demo` to try the insurance journey.
 
+## Patient and doctor features (Release 1: "Connect & trust")
+
+- **Find a doctor:** filters for available today, gender, maximum fee and rated 4+; sorting by soonest slot, fee or experience; each card shows the next free slot; patients can save favourites under "My doctors".
+- **Verified reviews:** only the patient who attended a completed visit can review it, once and within 30 days. Doctors with no reviews show "New" rather than a made-up rating. Doctors can reply publicly.
+- **Booking for family:** pick "Myself" or a family member when booking.
+- **Pre-visit form:** the patient describes symptoms and ticks reports to share. Each share creates a consent for that doctor only, which expires 30 days after the visit; unticking revokes it.
+- **Reschedule and cancel:** reschedules are free up to 2 hours before the visit (2 at most). Patient cancellations get a full refund 24+ hours ahead, 50% from 2 to 24 hours, none under 2 hours. A doctor's cancellation is always a full refund. Refunds are recorded as due, and finance processes them through the payment gateway.
+- **Reminders:** in-app and simulated SMS reminders 24 hours and 2 hours before each appointment.
+- **Doctor availability:** leave dates (doctors see who is already booked), an emergency pause on new bookings, and an optional cap on patients per session.
+
+The policy rules live in `packages/shared/src/status.ts`, so web, mobile and API agree.
+
 ## AI
 
 AI runs on the simulated provider unless `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` are set.

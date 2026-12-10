@@ -20,3 +20,6 @@ export interface AuthUser {
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser => {
   return ctx.switchToHttp().getRequest().user;
 });
+
+/** On @Public() routes: the signed-in user when a valid token was sent, otherwise undefined. */
+export const OptionalUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser | undefined => ctx.switchToHttp().getRequest().user ?? undefined);

@@ -1,30 +1,32 @@
 'use client';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { BadgeCheck, Languages, MapPin, Star } from 'lucide-react';
+import { BadgeCheck, CalendarOff, Languages, MapPin } from 'lucide-react';
 import { Footer, PublicNav } from '@/components/shell';
-import { Alert, Button, Card, Field, Loading, Select, Textarea } from '@/components/ui';
+import { Alert, Button, Card, Field, Loading, Select, Textarea, fmtDay } from '@/components/ui';
+import { DAYS, FavouriteButton, NextSlotChip, Rating, RatingBreakdown, ReviewList, SlotPicker, type ReviewItem } from '@/components/care';
 import { api, money } from '@/lib/api';
 import { useAction, useApi, useSession } from '@/lib/hooks';
 import type { DoctorCard } from '@/lib/types';
-
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const dhakaDate = (offset: number) => new Date(Date.now() + 6 * 3600_000 + offset * 86400_000).toISOString().slice(0, 10);
 
 export default function DoctorProfile() {
   const { slug } = useParams<{ slug: string }>();
   const { me } = useSession();
   const router = useRouter();
-  const d = useApi<DoctorCard>(`/doctors/${slug}`);
-  const [date, setDate] = useState(dhakaDate(0));
+  const d = useApi<DoctorCard>(`/doctors/${slug}`, [me?.id]);
+  const reviews = useApi<ReviewItem[]>(d.data ? `/doctors/${d.data.id}/reviews` : null);
+  const isPatient = !!me?.roles.includes('patient');
+  const profile = useApi<any>(isPatient ? '/patients/me' : null);
   const [mode, setMode] = useState<'in_person' | 'online'>('in_person');
   const [slot, setSlot] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const slots = useApi<{ time: string; mode: string; location: string | null }[]>(d.data ? `/doctors/${d.data.id}/slots?date=${date}&mode=${mode}` : null, [date, mode]);
+  const [forWhom, setForWhom] = useState('');
   const a = useAction();
 
   if (!d.data) return <><PublicNav /><Loading /></>;
   const doc = d.data;
+  const paused = doc.bookingsPausedUntil && new Date(doc.bookingsPausedUntil) > new Date();
+  const login = () => router.push(`/login?next=/doctors/${slug}`);
 
   return (
     <>
@@ -34,38 +36,60 @@ export default function DoctorProfile() {
           <Card>
             <div className="flex gap-5">
               <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-turquoise-100 text-2xl font-semibold text-teal">{doc.user.fullName.split(' ').slice(-1)[0][0]}</div>
-              <div>
-                <h1 className="flex items-center gap-2 text-2xl font-semibold text-navy">{doc.title} {doc.user.fullName} <BadgeCheck className="h-5 w-5 text-teal" /></h1>
+              <div className="flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <h1 className="flex items-center gap-2 text-2xl font-semibold text-navy">{doc.user.fullName} <BadgeCheck className="h-5 w-5 text-teal" aria-label="BMDC verified" /></h1>
+                  <FavouriteButton doctorId={doc.id} initial={!!doc.isFavourite} signedIn={!!me} onLogin={login} />
+                </div>
                 <div className="text-teal">{doc.specialties.join(' · ')}</div>
                 <div className="mt-1 text-sm text-muted">{doc.qualifications.join(', ')}</div>
                 <div className="mt-3 flex flex-wrap gap-4 text-sm text-muted">
                   <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{doc.hospitalAffiliation}, {doc.city}</span>
-                  <span className="flex items-center gap-1"><Star className="h-4 w-4 text-warning" />{doc.rating.toFixed(1)}</span>
+                  <Rating rating={doc.rating} count={doc.reviewCount} size="md" />
                   <span className="flex items-center gap-1"><Languages className="h-4 w-4" />{doc.languages.join(', ')}</span>
                   <span>{doc.yearsExperience} years experience</span>
                   {doc.bmdcNumber && <span>BMDC {doc.bmdcNumber}</span>}
                 </div>
+                <div className="mt-2 flex gap-1 text-sm">Next available: <NextSlotChip iso={doc.nextSlot?.time} /></div>
               </div>
             </div>
             {doc.bio && <p className="mt-5 text-sm leading-relaxed text-charcoal">{doc.bio}</p>}
           </Card>
+          {(doc.exceptions?.length ?? 0) > 0 && (
+            <Alert tone="warning">
+              <span className="flex items-center gap-2"><CalendarOff className="h-4 w-4" />Not available {doc.exceptions!.map((e) => (e.startDate === e.endDate ? fmtDay(e.startDate) : `${fmtDay(e.startDate)} – ${fmtDay(e.endDate)}`)).join(', ')}</span>
+            </Alert>
+          )}
           <Card title="Chamber hours">
             <table className="w-full text-sm">
               <tbody>
-                {doc.schedules.sort((x, y) => x.weekday - y.weekday).map((s, i) => (
+                {[...doc.schedules].sort((x, y) => x.weekday - y.weekday).map((s, i) => (
                   <tr key={i} className="border-b border-line/60 last:border-0">
                     <td className="py-2 font-medium">{DAYS[s.weekday]}</td>
                     <td>{s.startTime}–{s.endTime}</td>
-                    <td className="capitalize text-muted">{s.mode.replace('_', ' ')}</td>
+                    <td className="capitalize text-muted">{s.mode === 'both' ? 'Chamber & video' : s.mode.replace('_', ' ')}</td>
                     <td className="text-muted">{s.location}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </Card>
+          <Card title={`Patient reviews${doc.reviewCount ? ` (${doc.reviewCount})` : ''}`}>
+            {doc.reviewCount > 0 && (
+              <div className="mb-4 grid items-center gap-4 sm:grid-cols-3">
+                <div className="text-center">
+                  <div className="text-4xl font-semibold text-navy">{doc.rating.toFixed(1)}</div>
+                  <div className="text-xs text-muted">from {doc.reviewCount} verified visits</div>
+                </div>
+                <div className="sm:col-span-2"><RatingBreakdown breakdown={doc.ratingBreakdown ?? {}} count={doc.reviewCount} /></div>
+              </div>
+            )}
+            {reviews.data ? <ReviewList items={reviews.data} /> : <Loading />}
+          </Card>
         </div>
 
         <Card title="Book an appointment" className="h-fit lg:sticky lg:top-20">
+          {paused && <div className="mb-3"><Alert tone="warning">New bookings are paused until {new Date(doc.bookingsPausedUntil!).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}{doc.pauseReason ? ` (${doc.pauseReason})` : ''}.</Alert></div>}
           <div className="mb-4 grid grid-cols-2 gap-2 text-sm">
             {(['in_person', 'online'] as const).map((m) => (
               <button key={m} onClick={() => { setMode(m); setSlot(null); }} className={`rounded-xl p-3 text-left ring-1 ${mode === m ? 'bg-turquoise-100 ring-teal' : 'ring-line'}`}>
@@ -74,18 +98,14 @@ export default function DoctorProfile() {
               </button>
             ))}
           </div>
-          <Field label="Date">
-            <Select value={date} onChange={(e) => { setDate(e.target.value); setSlot(null); }} options={Array.from({ length: 10 }, (_, i) => { const v = dhakaDate(i); return { value: v, label: `${DAYS[new Date(v + 'T12:00:00Z').getUTCDay()]} ${v.slice(8)}/${v.slice(5, 7)}` }; })} />
-          </Field>
-          <div className="mt-3 grid max-h-56 grid-cols-3 gap-2 overflow-y-auto">
-            {slots.loading && <div className="col-span-3"><Loading /></div>}
-            {slots.data?.length === 0 && <div className="col-span-3 text-sm text-muted">No free slots on this day.</div>}
-            {slots.data?.map((s) => (
-              <button key={s.time} onClick={() => setSlot(s.time)} className={`rounded-lg py-1.5 text-sm ring-1 ${slot === s.time ? 'bg-teal text-white ring-teal' : 'ring-line hover:bg-soft'}`}>
-                {new Date(s.time).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit' })}
-              </button>
-            ))}
-          </div>
+          <SlotPicker doctorId={doc.id} mode={mode} value={slot} onChange={setSlot} />
+          {isPatient && (
+            <div className="mt-3">
+              <Field label="Who is this appointment for?" hint="Add family members under My health">
+                <Select value={forWhom} onChange={(e) => setForWhom(e.target.value)} options={[{ value: '', label: 'Myself' }, ...((profile.data?.family ?? []) as any[]).map((f) => ({ value: f.id, label: `${f.fullName} (${f.relation})` }))]} />
+              </Field>
+            </div>
+          )}
           <div className="mt-3"><Field label="Reason (optional)"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-16" /></Field></div>
           <div className="mt-3"><Alert tone="error">{a.error}</Alert></div>
           <Button
@@ -93,16 +113,16 @@ export default function DoctorProfile() {
             disabled={!slot}
             busy={a.busy}
             onClick={() => {
-              if (!me) return router.push(`/login?next=/doctors/${slug}`);
+              if (!me) return login();
               a.run(async () => {
-                const appt = await api.post<{ id: string }>('/appointments', { doctorId: doc.id, scheduledAt: slot, mode, reason: reason || undefined });
-                router.push(`/app/patient/appointments/${appt.id}`);
+                const appt = await api.post<{ id: string }>('/appointments', { doctorId: doc.id, scheduledAt: slot, mode, reason: reason || undefined, familyMemberId: forWhom || undefined });
+                router.push(`/app/patient/appointments/${appt.id}?booked=1`);
               });
             }}
           >
             {me ? 'Confirm booking' : 'Sign in to book'}
           </Button>
-          <p className="mt-2 text-xs text-muted">You can pay online after booking or at the chamber.</p>
+          <p className="mt-2 text-xs text-muted">Pay online after booking or at the chamber. Full refund if you cancel 24+ hours before; 50% from 2 to 24 hours before.</p>
         </Card>
       </div>
       <Footer />

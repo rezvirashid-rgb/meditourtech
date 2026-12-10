@@ -150,3 +150,78 @@ export function assertTransition<S extends string>(m: StateMachine<S>, from: S, 
 export function nextStates<S extends string>(m: StateMachine<S>, from: S): readonly S[] {
   return m.transitions[from] ?? [];
 }
+
+/**
+ * Patient-facing appointment policy (Release 1). Pure functions so web, mobile and API agree.
+ * Times are compared in epoch ms; `now` is injectable for tests.
+ */
+export const APPOINTMENT_POLICY = {
+  rescheduleMinHours: 2,
+  maxReschedules: 2,
+  fullRefundHours: 24,
+  partialRefundHours: 2,
+  partialRefundPercent: 50,
+  reviewWindowDays: 30,
+} as const;
+
+const ACTIVE_BOOKING = ['booked', 'confirmed'];
+const hoursUntil = (scheduledAt: Date | string, now: number) => (new Date(scheduledAt).getTime() - now) / 3600_000;
+
+export function canReschedule(a: { status: string; scheduledAt: Date | string; rescheduleCount?: number }, now = Date.now()): { ok: boolean; reason?: string } {
+  if (!ACTIVE_BOOKING.includes(a.status)) return { ok: false, reason: 'Only upcoming appointments can be rescheduled' };
+  if ((a.rescheduleCount ?? 0) >= APPOINTMENT_POLICY.maxReschedules) return { ok: false, reason: `An appointment can be rescheduled at most ${APPOINTMENT_POLICY.maxReschedules} times` };
+  if (hoursUntil(a.scheduledAt, now) < APPOINTMENT_POLICY.rescheduleMinHours) return { ok: false, reason: `Reschedule at least ${APPOINTMENT_POLICY.rescheduleMinHours} hours before the appointment` };
+  return { ok: true };
+}
+
+/** Refund owed if the patient cancels now. Doctor-side cancellations always refund in full. */
+export function cancellationRefund(a: { status: string; scheduledAt: Date | string; feeMinor: number; paymentStatus: string }, byDoctor = false, now = Date.now()): { refundPercent: number; refundMinor: number; label: string } {
+  if (a.paymentStatus !== 'paid') return { refundPercent: 0, refundMinor: 0, label: 'Nothing has been paid, so no refund is due.' };
+  const h = hoursUntil(a.scheduledAt, now);
+  const pct = byDoctor || h >= APPOINTMENT_POLICY.fullRefundHours ? 100 : h >= APPOINTMENT_POLICY.partialRefundHours ? APPOINTMENT_POLICY.partialRefundPercent : 0;
+  const refundMinor = Math.round((a.feeMinor * pct) / 100);
+  const label = pct === 100 ? 'Full refund' : pct > 0 ? `${pct}% refund (less than ${APPOINTMENT_POLICY.fullRefundHours} hours before)` : `No refund (less than ${APPOINTMENT_POLICY.partialRefundHours} hours before)`;
+  return { refundPercent: pct, refundMinor, label };
+}
+
+export function canReview(a: { status: string; scheduledAt: Date | string; updatedAt?: Date | string }, hasReview: boolean, now = Date.now()): { ok: boolean; reason?: string } {
+  if (a.status !== 'completed') return { ok: false, reason: 'You can review a doctor after the consultation is completed' };
+  if (hasReview) return { ok: false, reason: 'You have already reviewed this visit' };
+  const ref = new Date(a.updatedAt ?? a.scheduledAt).getTime();
+  if (now - ref > APPOINTMENT_POLICY.reviewWindowDays * 86400_000) return { ok: false, reason: `Reviews close ${APPOINTMENT_POLICY.reviewWindowDays} days after the visit` };
+  return { ok: true };
+}
+
+/** Slot generation shared by search (next available) and the booking calendar. */
+export function generateSlots(input: {
+  date: string; // YYYY-MM-DD, Asia/Dhaka
+  schedules: { weekday: number; startTime: string; endTime: string; mode: string; location?: string | null; slotMinutes: number; maxPatients?: number | null }[];
+  exceptions: { startDate: string; endDate: string }[];
+  takenTimes: Set<number>;
+  pausedUntil?: Date | string | null;
+  mode?: string;
+  now?: number;
+}): { time: string; mode: string; location: string | null }[] {
+  const now = input.now ?? Date.now();
+  if (input.exceptions.some((e) => e.startDate <= input.date && input.date <= e.endDate)) return [];
+  const pausedUntil = input.pausedUntil ? new Date(input.pausedUntil).getTime() : 0;
+  const weekday = new Date(`${input.date}T12:00:00+06:00`).getUTCDay();
+  const out: { time: string; mode: string; location: string | null }[] = [];
+  for (const s of input.schedules) {
+    if (s.weekday !== weekday) continue;
+    if (input.mode && s.mode !== 'both' && s.mode !== input.mode) continue;
+    const start = new Date(`${input.date}T${s.startTime}:00+06:00`).getTime();
+    const end = new Date(`${input.date}T${s.endTime}:00+06:00`).getTime();
+    const step = s.slotMinutes * 60_000;
+    let bookedInSession = 0;
+    for (let t = start; t + step <= end; t += step) if (input.takenTimes.has(t)) bookedInSession++;
+    if (s.maxPatients != null && bookedInSession >= s.maxPatients) continue;
+    let free = s.maxPatients != null ? s.maxPatients - bookedInSession : Infinity;
+    for (let t = start; t + step <= end && free > 0; t += step) {
+      if (input.takenTimes.has(t) || t <= now || t < pausedUntil) continue;
+      out.push({ time: new Date(t).toISOString(), mode: s.mode, location: s.location ?? null });
+      free--;
+    }
+  }
+  return out.sort((a, b) => a.time.localeCompare(b.time));
+}

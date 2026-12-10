@@ -1,5 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { assertTransition, AppointmentStatus, type AppointmentStatusT } from '@medtour/shared';
+import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import { assertTransition, AppointmentStatus, cancellationRefund, canReschedule, generateSlots, type AppointmentStatusT } from '@medtour/shared';
+import { NotificationsService } from '../../core/notifications.service';
 import { PrismaService } from '../../core/prisma.service';
 import { EventsService } from '../../core/events.service';
 import { IntegrationHub } from '../../core/integrations';
@@ -16,11 +18,18 @@ const apptInclude = {
   patient: { include: { user: { select: { fullName: true, phone: true } } } },
   telemedicine: true,
   prescriptions: true,
+  familyMember: { select: { id: true, fullName: true, relation: true } },
+  intake: true,
+  review: true,
 } as const;
+
+const fmtWhen = (d: Date) => d.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 @Injectable()
 export class AppointmentsService {
+  private log = new Logger('Appointments');
   constructor(
+    private notifications: NotificationsService,
     private prisma: PrismaService,
     private events: EventsService,
     private hub: IntegrationHub,
@@ -46,6 +55,11 @@ export class AppointmentsService {
     if (doctor.verificationStatus !== 'verified') throw new BadRequestException('Doctor is not available for booking');
     const at = new Date(b.scheduledAt);
     if (at.getTime() < Date.now() - 60_000) throw new BadRequestException('Cannot book in the past');
+    if (b.familyMemberId) {
+      const fm = await this.prisma.familyMember.findUnique({ where: { id: b.familyMemberId } });
+      if (!fm || fm.patientId !== patientId) throw new BadRequestException('Family member not found on this account');
+    }
+    await this.assertSlotOffered(doctor.id, at, b.mode);
 
     const appt = await this.prisma.$transaction(async (tx) => {
       const clash = await tx.appointment.findFirst({ where: { doctorId: doctor.id, scheduledAt: at, status: { not: 'cancelled' } } });
@@ -78,6 +92,23 @@ export class AppointmentsService {
     return this.get(user, appt.id);
   }
 
+  /** The slot must be one the doctor actually offers (schedule, leave, pause and session caps). */
+  private async assertSlotOffered(doctorId: string, at: Date, mode: string, ignoreAppointmentId?: string) {
+    const d = orThrow(await this.prisma.doctor.findUnique({ where: { id: doctorId }, include: { schedules: true, exceptions: true } }), 'Doctor');
+    const date = dhakaDate(at);
+    const day = new Date(`${date}T00:00:00+06:00`);
+    const booked = await this.prisma.appointment.findMany({
+      where: { doctorId, scheduledAt: { gte: day, lt: new Date(day.getTime() + 86400_000) }, status: { not: 'cancelled' }, ...(ignoreAppointmentId ? { id: { not: ignoreAppointmentId } } : {}) },
+      select: { scheduledAt: true },
+    });
+    const slots = generateSlots({ date, schedules: d.schedules, exceptions: d.exceptions, takenTimes: new Set(booked.map((x) => x.scheduledAt.getTime())), pausedUntil: d.bookingsPausedUntil, mode, now: Date.now() - 60_000 });
+    if (!slots.some((s) => new Date(s.time).getTime() === at.getTime())) {
+      if (d.exceptions.some((e) => e.startDate <= date && date <= e.endDate)) throw new BadRequestException('The doctor is on leave that day');
+      if (d.bookingsPausedUntil && d.bookingsPausedUntil > at) throw new BadRequestException('The doctor has paused new bookings for now');
+      throw new BadRequestException('That slot is not available. Please pick another time.');
+    }
+  }
+
   async get(user: AuthUser, id: string) {
     const a = orThrow(await this.prisma.appointment.findUnique({ where: { id }, include: apptInclude }), 'Appointment');
     const isPatient = a.patient.userId === user.id;
@@ -85,7 +116,17 @@ export class AppointmentsService {
     const isStaff = user.roles.some((r) => ['super_admin', 'ops_admin', 'support_agent', 'case_manager'].includes(r));
     if (!isPatient && !isDoctor && !isStaff && a.bookedById !== user.id) throw new ForbiddenException();
     const notes = isDoctor ? await this.prisma.clinicalNote.findMany({ where: { appointmentId: id }, orderBy: { createdAt: 'desc' } }) : [];
-    return { ...a, notes: notes.map((n) => ({ id: n.id, createdAt: n.createdAt, aiAssisted: n.aiAssisted, body: this.crypto.decrypt(n.bodyEnc) })), queue: await this.queuePosition(a.id) };
+    const sharedRecords = a.intake?.recordIds.length
+      ? await this.prisma.medicalRecord.findMany({ where: { id: { in: a.intake.recordIds }, patientId: a.patientId }, select: { id: true, title: true, type: true, recordDate: true, aiStatus: true } })
+      : [];
+    if (isDoctor && sharedRecords.length) await this.policy.decidePatientAccess(user, a.patientId, `appointment.intake_records:${id}`, 'treatment');
+    return {
+      ...a,
+      sharedRecords,
+      notes: notes.map((n) => ({ id: n.id, createdAt: n.createdAt, aiAssisted: n.aiAssisted, body: this.crypto.decrypt(n.bodyEnc) })),
+      queue: await this.queuePosition(a.id),
+      policy: { reschedule: canReschedule(a), cancellation: cancellationRefund(a, isDoctor) },
+    };
   }
 
   async listForPatient(user: AuthUser) {
@@ -146,6 +187,7 @@ export class AppointmentsService {
     const isDoctor = a.doctor.userId === user.id;
     const isPatient = a.patient.userId === user.id;
     if (isPatient && to !== 'cancelled') throw new ForbiddenException('Patients can only cancel');
+    if (to === 'cancelled') return this.cancel(user, id);
     if (!isDoctor && !isPatient && !user.roles.some((r) => ['super_admin', 'ops_admin', 'nurse'].includes(r))) throw new ForbiddenException();
     assertTransition(AppointmentStatus, a.status as AppointmentStatusT, to);
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -168,5 +210,120 @@ export class AppointmentsService {
     const n = await this.prisma.clinicalNote.create({ data: { appointmentId, doctorId: a.doctorId, patientId: a.patientId, bodyEnc: this.crypto.encrypt(body), aiAssisted } });
     await this.audit.log(user.id, 'clinical_note.create', 'ClinicalNote', n.id);
     return { id: n.id, createdAt: n.createdAt };
+  }
+
+  // ---- Release 1: reschedule, cancellation policy, intake, reminders ----
+
+  async reschedule(user: AuthUser, id: string, scheduledAt: string, mode?: 'in_person' | 'online') {
+    const a = orThrow(await this.prisma.appointment.findUnique({ where: { id }, include: { patient: true, doctor: true } }), 'Appointment');
+    if (a.patient.userId !== user.id && a.bookedById !== user.id) throw new ForbiddenException();
+    const ok = canReschedule(a);
+    if (!ok.ok) throw new BadRequestException(ok.reason);
+    const at = new Date(scheduledAt);
+    const newMode = mode ?? (a.mode as 'in_person' | 'online');
+    if (newMode !== a.mode) throw new BadRequestException('To switch between chamber and video, cancel and book again');
+    await this.assertSlotOffered(a.doctorId, at, newMode, a.id);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const clash = await tx.appointment.findFirst({ where: { doctorId: a.doctorId, scheduledAt: at, status: { not: 'cancelled' }, id: { not: id } } });
+      if (clash) throw new BadRequestException('Slot already taken');
+      const dayStart = new Date(`${dhakaDate(at)}T00:00:00+06:00`);
+      const sameDay = await tx.appointment.count({ where: { doctorId: a.doctorId, scheduledAt: { gte: dayStart, lt: new Date(dayStart.getTime() + 86400_000) }, id: { not: id } } });
+      const u = await tx.appointment.update({
+        where: { id },
+        data: { scheduledAt: at, rescheduledFrom: a.scheduledAt, rescheduleCount: { increment: 1 }, tokenNumber: sameDay + 1, status: 'booked', reminder24hAt: null, reminder2hAt: null },
+      });
+      await this.events.emit('appointment.status_changed', { appointmentId: id, from: a.status, to: 'booked', rescheduled: true, patientUserId: a.patient.userId, doctorUserId: a.doctor.userId }, tx);
+      return u;
+    });
+    await this.notifications.notify(a.doctor.userId, { type: 'appointment', title: 'Appointment rescheduled', body: `Token ${updated.tokenNumber} moved from ${fmtWhen(a.scheduledAt)} to ${fmtWhen(at)}`, link: `/app/doctor/appointments/${id}` });
+    await this.audit.log(user.id, 'appointment.reschedule', 'Appointment', id);
+    return this.get(user, id);
+  }
+
+  /** Cancels under the published policy. Refunds are recorded as due and processed by finance through the payment gateway. */
+  async cancel(user: AuthUser, id: string, reason?: string) {
+    const a = orThrow(await this.prisma.appointment.findUnique({ where: { id }, include: { patient: true, doctor: true } }), 'Appointment');
+    const isDoctor = a.doctor.userId === user.id;
+    const isPatient = a.patient.userId === user.id || a.bookedById === user.id;
+    if (!isDoctor && !isPatient && !user.roles.some((r) => ['super_admin', 'ops_admin'].includes(r))) throw new ForbiddenException();
+    assertTransition(AppointmentStatus, a.status as AppointmentStatusT, 'cancelled');
+    const refund = cancellationRefund(a, !isPatient);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const u = await tx.appointment.update({ where: { id }, data: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason ?? null, refundDueMinor: refund.refundMinor || null } });
+      await this.events.emit('appointment.status_changed', { appointmentId: id, from: a.status, to: 'cancelled', byDoctor: isDoctor, refundDueMinor: refund.refundMinor, patientUserId: a.patient.userId, doctorUserId: a.doctor.userId }, tx);
+      return u;
+    });
+    const money = (m: number) => `${(m / 100).toLocaleString('en-BD')} BDT`;
+    const other = isDoctor ? a.patient.userId : a.doctor.userId;
+    await this.notifications.notify(other, {
+      type: 'appointment',
+      title: 'Appointment cancelled',
+      body: `${fmtWhen(a.scheduledAt)} was cancelled${isDoctor ? ' by the doctor' : ''}.${isDoctor && refund.refundMinor ? ` A full refund of ${money(refund.refundMinor)} is being processed.` : ''}`,
+      link: isDoctor ? `/app/patient/appointments/${id}` : `/app/doctor/appointments/${id}`,
+      channels: isDoctor ? ['in_app', 'sms'] : ['in_app'],
+    });
+    await this.audit.log(user.id, 'appointment.cancelled', 'Appointment', id);
+    return { ...updated, refund };
+  }
+
+  /**
+   * Pre-visit intake. Sharing records creates an explicit, time-limited consent for this doctor
+   * (records.read, purpose treatment, expires 30 days after the visit) that the patient can revoke.
+   */
+  async saveIntake(user: AuthUser, id: string, b: { symptoms: string; duration?: string; currentMeds?: string; questions?: string; recordIds?: string[] }) {
+    const a = orThrow(await this.prisma.appointment.findUnique({ where: { id }, include: { patient: true, doctor: true, intake: true } }), 'Appointment');
+    if (a.patient.userId !== user.id && a.bookedById !== user.id) throw new ForbiddenException();
+    if (['completed', 'cancelled', 'no_show'].includes(a.status)) throw new BadRequestException('This visit is closed');
+    const recordIds = [...new Set(b.recordIds ?? [])];
+    if (recordIds.length) {
+      const owned = await this.prisma.medicalRecord.count({ where: { id: { in: recordIds }, patientId: a.patientId } });
+      if (owned !== recordIds.length) throw new BadRequestException('Some records do not belong to this patient');
+    }
+    const expiresAt = new Date(a.scheduledAt.getTime() + 30 * 86400_000);
+    const intake = await this.prisma.$transaction(async (tx) => {
+      let consentId = a.intake?.consentId ?? null;
+      if (recordIds.length && !consentId) {
+        const c = await tx.consent.create({ data: { patientId: a.patientId, granteeUserId: a.doctor.userId, scopes: ['records.read'], purpose: 'treatment', expiresAt } });
+        consentId = c.id;
+      } else if (!recordIds.length && consentId) {
+        await tx.consent.update({ where: { id: consentId }, data: { revokedAt: new Date() } });
+        consentId = null;
+      }
+      const data = { symptoms: b.symptoms, duration: b.duration ?? null, currentMeds: b.currentMeds ?? null, questions: b.questions ?? null, recordIds, consentId };
+      return tx.appointmentIntake.upsert({ where: { appointmentId: id }, create: { appointmentId: id, ...data }, update: data });
+    });
+    if (!a.intake) await this.notifications.notify(a.doctor.userId, { type: 'appointment', title: 'Pre-visit form received', body: `Token ${a.tokenNumber} · ${fmtWhen(a.scheduledAt)}${recordIds.length ? ` · ${recordIds.length} record(s) shared` : ''}`, link: `/app/doctor/appointments/${id}` });
+    await this.audit.log(user.id, 'appointment.intake', 'Appointment', id);
+    return intake;
+  }
+
+  /** Reminders 24h and 2h before (in-app + simulated SMS). Idempotent via reminder*At stamps. */
+  @Interval(60_000)
+  async sendReminders(now = Date.now()) {
+    if (process.env.OUTBOX_DISPATCH === 'false') return 0;
+    let sent = 0;
+    for (const [field, hours] of [['reminder24hAt', 24], ['reminder2hAt', 2]] as const) {
+      const due = await this.prisma.appointment.findMany({
+        where: { status: { in: ['booked', 'confirmed'] }, [field]: null, scheduledAt: { gt: new Date(now), lte: new Date(now + hours * 3600_000) } },
+        include: { doctor: { include: { user: { select: { fullName: true } } } }, patient: true },
+        take: 100,
+      });
+      for (const a of due) {
+        // Skip the 24h reminder for bookings made inside the window; the 2h one still goes out.
+        const claimed = await this.prisma.appointment.updateMany({ where: { id: a.id, [field]: null }, data: { [field]: new Date(now) } });
+        if (!claimed.count) continue;
+        if (hours === 24 && a.createdAt.getTime() > now - 3600_000 * 1) continue;
+        await this.notifications.notify(a.patient.userId, {
+          type: 'reminder',
+          title: hours === 24 ? 'Appointment tomorrow' : 'Appointment in 2 hours',
+          body: `${a.doctor.user.fullName} · ${fmtWhen(a.scheduledAt)}${a.mode === 'online' ? ' · video consultation' : ` · token ${a.tokenNumber}`}`,
+          link: `/app/patient/appointments/${a.id}`,
+          channels: ['in_app', 'sms'],
+        });
+        sent++;
+      }
+    }
+    if (sent) this.log.log(`sent ${sent} reminder(s)`);
+    return sent;
   }
 }

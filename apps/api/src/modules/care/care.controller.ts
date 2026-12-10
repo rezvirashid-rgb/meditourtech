@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { AppointmentStatus } from '@medtour/shared';
-import { CurrentUser, Public, RequirePerms, type AuthUser } from '../../core/auth.decorators';
+import { CurrentUser, OptionalUser, Public, RequirePerms, type AuthUser } from '../../core/auth.decorators';
 import { ZodPipe } from '../../core/zod.pipe';
 import { DoctorsService } from './doctors.service';
 import { AppointmentsService } from './appointments.service';
@@ -18,8 +18,26 @@ const Search = z.object({
   mode: z.enum(['online', 'in_person']).optional(),
   minExperience: z.coerce.number().int().optional(),
   hospital: z.string().optional(),
+  gender: z.enum(['female', 'male']).optional(),
+  maxFee: z.coerce.number().int().positive().optional(),
+  minRating: z.coerce.number().min(1).max(5).optional(),
+  availableToday: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  favourites: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  sort: z.enum(['relevance', 'rating', 'fee', 'experience', 'soonest']).optional(),
   page: z.coerce.number().int().optional(),
 });
+const Reschedule = z.object({ scheduledAt: z.string(), mode: z.enum(['in_person', 'online']).optional() });
+const Cancel = z.object({ reason: z.string().max(500).optional() });
+const Intake = z.object({
+  symptoms: z.string().min(3).max(2000),
+  duration: z.string().max(200).optional(),
+  currentMeds: z.string().max(1000).optional(),
+  questions: z.string().max(1000).optional(),
+  recordIds: z.array(z.string()).max(20).optional(),
+});
+const ReviewBody = z.object({ rating: z.number().int().min(1).max(5), text: z.string().max(1500).optional() });
+const ExceptionBody = z.object({ startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().max(200).optional() });
+const Pause = z.object({ hours: z.number().min(0).max(24 * 14), reason: z.string().max(200).optional() });
 const DoctorProfile = z.object({
   title: z.string().optional(),
   bmdcNumber: z.string().optional(),
@@ -42,6 +60,7 @@ const Schedules = z.array(
     mode: z.enum(['in_person', 'online', 'both']),
     location: z.string().optional(),
     slotMinutes: z.number().int().min(5).max(120).optional(),
+    maxPatients: z.number().int().min(1).max(200).nullable().optional(),
   }),
 );
 const Book = z.object({
@@ -79,8 +98,8 @@ export class CareController {
 
   @Public()
   @Get('doctors')
-  search(@Query(new ZodPipe(Search)) q: z.infer<typeof Search>) {
-    return this.doctors.search(q);
+  search(@Query(new ZodPipe(Search)) q: z.infer<typeof Search>, @OptionalUser() u?: AuthUser) {
+    return this.doctors.search(q, u);
   }
 
   @Public()
@@ -107,10 +126,56 @@ export class CareController {
     return this.doctors.setSchedules(u.id, b);
   }
 
+  @Get('doctors/me/reviews')
+  @RequirePerms('clinical.write')
+  myReviews(@CurrentUser() u: AuthUser) {
+    return this.doctors.myReviews(u.id);
+  }
+
+  @Post('doctors/me/exceptions')
+  @RequirePerms('clinical.write')
+  addException(@CurrentUser() u: AuthUser, @Body(new ZodPipe(ExceptionBody)) b: z.infer<typeof ExceptionBody>) {
+    return this.doctors.addException(u.id, b);
+  }
+
+  @Delete('doctors/me/exceptions/:id')
+  @RequirePerms('clinical.write')
+  removeException(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.doctors.removeException(u.id, id);
+  }
+
+  @Post('doctors/me/pause')
+  @RequirePerms('clinical.write')
+  pause(@CurrentUser() u: AuthUser, @Body(new ZodPipe(Pause)) b: z.infer<typeof Pause>) {
+    return this.doctors.pauseBookings(u.id, b.hours, b.reason);
+  }
+
+  @Post('reviews/:id/reply')
+  @RequirePerms('clinical.write')
+  reply(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(z.object({ reply: z.string().min(2).max(1000) }))) b: { reply: string }) {
+    return this.doctors.replyToReview(u, id, b.reply);
+  }
+
   @Public()
   @Get('doctors/:slug')
-  doctor(@Param('slug') slug: string) {
-    return this.doctors.bySlug(slug);
+  doctor(@Param('slug') slug: string, @OptionalUser() u?: AuthUser) {
+    return this.doctors.bySlug(slug, u);
+  }
+
+  @Public()
+  @Get('doctors/:id/reviews')
+  doctorReviews(@Param('id') id: string, @Query('page') page?: string) {
+    return this.doctors.reviews(id, Number(page) || 1);
+  }
+
+  @Put('doctors/:id/favourite')
+  favourite(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.doctors.setFavourite(u, id, true);
+  }
+
+  @Delete('doctors/:id/favourite')
+  unfavourite(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.doctors.setFavourite(u, id, false);
   }
 
   @Public()
@@ -150,6 +215,26 @@ export class CareController {
   @Post('appointments/:id/status')
   status(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(z.object({ status: z.enum(AppointmentStatus.states) }))) b: { status: (typeof AppointmentStatus.states)[number] }) {
     return this.appts.transition(u, id, b.status);
+  }
+
+  @Post('appointments/:id/reschedule')
+  reschedule(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(Reschedule)) b: z.infer<typeof Reschedule>) {
+    return this.appts.reschedule(u, id, b.scheduledAt, b.mode);
+  }
+
+  @Post('appointments/:id/cancel')
+  cancel(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(Cancel)) b: z.infer<typeof Cancel>) {
+    return this.appts.cancel(u, id, b.reason);
+  }
+
+  @Put('appointments/:id/intake')
+  intake(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(Intake)) b: z.infer<typeof Intake>) {
+    return this.appts.saveIntake(u, id, b);
+  }
+
+  @Post('appointments/:id/review')
+  review(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(ReviewBody)) b: z.infer<typeof ReviewBody>) {
+    return this.doctors.createReview(u, id, b);
   }
 
   @Post('appointments/:id/notes')

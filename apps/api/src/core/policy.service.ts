@@ -56,7 +56,8 @@ export class PolicyService {
       const doctor = await this.prisma.doctor.findUnique({ where: { userId: user.id }, select: { id: true } });
       if (doctor) {
         const appt = await this.prisma.appointment.findFirst({
-          where: { doctorId: doctor.id, patientId, status: { notIn: ['cancelled', 'no_show'] } },
+          // care relationship lasts while a visit is upcoming and for 180 days after it
+          where: { doctorId: doctor.id, patientId, status: { notIn: ['cancelled', 'no_show'] }, scheduledAt: { gte: new Date(now.getTime() - 180 * 86400_000) } },
           select: { id: true },
         });
         if (appt) return { allow: true, reason: `care_relationship:appointment:${appt.id}` };

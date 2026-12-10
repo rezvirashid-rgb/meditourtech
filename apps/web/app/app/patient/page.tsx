@@ -27,7 +27,7 @@ export default function PatientHome() {
               {upcoming.slice(0, 4).map((a) => (
                 <Link key={a.id} href={`/app/patient/appointments/${a.id}`} className="flex items-center justify-between rounded-xl border border-line p-3 hover:border-teal">
                   <div>
-                    <div className="font-medium">{a.doctor.title} {a.doctor.user.fullName}</div>
+                    <div className="font-medium">{a.doctor.user.fullName}</div>
                     <div className="text-xs text-muted">{fmtDate(a.scheduledAt)} · {a.mode === 'online' ? 'Video' : 'Chamber'}{a.tokenNumber ? ` · Token #${a.tokenNumber}` : ''}</div>
                   </div>
                   <StatusChip status={a.status} />
