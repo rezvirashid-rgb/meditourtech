@@ -13,3 +13,5 @@ apps/api/uploads
 *.tsbuildinfo
 next-env.d.ts
 medtour-source.zip
+ui-screenshots/
+ui-screenshots.zip
