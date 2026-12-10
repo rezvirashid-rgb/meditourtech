@@ -19,6 +19,8 @@ insurers and banks, with department AI agents behind a provider-agnostic gateway
 | `packages/ui-tokens` | Design tokens (colours, radius, spacing, status tones) |
 | `infra/docker-compose.yml` | Postgres, Redis, MinIO, Mailpit |
 
+See [docs/SITEMAP.md](docs/SITEMAP.md) for the full page and application map.
+
 ## Run locally
 
 ```bash
