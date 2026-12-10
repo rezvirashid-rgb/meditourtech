@@ -105,10 +105,13 @@ class AdminService {
     const daily = await this.prisma.$queryRaw<{ d: Date; n: bigint; amount: bigint }[]>`
       SELECT date_trunc('day', "createdAt") AS d, COUNT(*) AS n, COALESCE(SUM("amountMinor" - "refundedMinor"),0) AS amount
       FROM "Payment" WHERE status IN ('succeeded','partially_refunded','refunded') AND "createdAt" >= ${since} GROUP BY 1 ORDER BY 1`;
+    const roleRows = await this.prisma.$queryRaw<{ role: string; n: bigint }[]>`
+      SELECT r AS role, COUNT(*) AS n FROM "User", unnest(roles) AS r WHERE "deletedAt" IS NULL GROUP BY 1`;
     const toMap = <T extends { _count: { _all: number } }>(rows: T[], key: keyof T) => Object.fromEntries(rows.map((r) => [r[key] as string, r._count._all]));
     return {
       windowDays: 30,
       users,
+      usersByRole: Object.fromEntries(roleRows.map((r) => [r.role, Number(r.n)])),
       appointmentsByStatus: toMap(appts, 'status'),
       casesByStatus: toMap(cases, 'status'),
       payments: { count: payments._count._all, grossMinor: payments._sum.amountMinor ?? 0, refundedMinor: payments._sum.refundedMinor ?? 0 },
