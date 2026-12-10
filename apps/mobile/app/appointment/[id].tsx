@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { PayButton } from '@/components/pay';
 import { IntakeForm, SlotPicker, Stars } from '@/components/care';
+import { BookTests, FollowUpCard, PatientVisitSummary } from '@/components/consult';
 import { Alert, Button, Card, H1, Input, Loading, P, Row, Screen, SimulatedBadge, Stat, StatusChip } from '@/components/ui';
 import { api, fmtDate, money, notify } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
@@ -48,13 +49,20 @@ export default function AppointmentDetail() {
         </Card>
       )}
       {active && <Card title={x.intake ? 'Pre-visit form · sent' : 'Pre-visit form'}><IntakeForm appt={x} onSaved={ap.reload} /></Card>}
-      {x.status === 'completed' && <ReviewCard appt={x} onDone={ap.reload} />}
-      {x.prescriptions?.length > 0 && (
+      <PatientVisitSummary vs={x.visitSummary} />
+      {x.status === 'completed' && <FollowUpCard appt={x} followUpDate={x.prescriptions?.find((p: any) => p.signedAt && p.followUpDate)?.followUpDate} />}
+      {x.prescriptions?.some((p: any) => p.signedAt) && (
         <Card title="Prescriptions from this visit">
-          {x.prescriptions.map((p: any) => <P key={p.id}>{p.diagnosis ?? 'Prescription'} · {p.items?.length ?? 0} item(s)</P>)}
+          {x.prescriptions.filter((p: any) => p.signedAt).map((p: any) => (
+            <View key={p.id} style={{ gap: 8 }}>
+              <P>{p.diagnosis ?? 'Prescription'} · {p.items?.length ?? 0} item(s)</P>
+              {p.investigations?.length > 0 && <><P small muted>Tests your doctor asked for</P><BookTests rxId={p.id} /></>}
+            </View>
+          ))}
           <Button variant="secondary" title="Open prescriptions" onPress={() => router.push('/prescriptions')} />
         </Card>
       )}
+      {x.status === 'completed' && <ReviewCard appt={x} onDone={ap.reload} />}
     </Screen>
   );
 }

@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { useAction, useApi } from '@/lib/hooks';
 
 export default function DoctorDetail() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, followUpOf, date } = useLocalSearchParams<{ slug: string; followUpOf?: string; date?: string }>();
   const { me } = useAuth();
   const d = useApi<any>(`/doctors/${slug}`);
   const reviews = useApi<any[]>(d.data ? `/doctors/${d.data.id}/reviews` : null);
@@ -47,7 +47,8 @@ export default function DoctorDetail() {
       <Card title="Book an appointment">
         {paused && <Alert tone="warning">New bookings are paused for now{doc.pauseReason ? ` (${doc.pauseReason})` : ''}.</Alert>}
         <Pills value={mode} onChange={(m) => { setMode(m); setSlot(null); }} options={[{ value: 'in_person', label: `Chamber · ${money(doc.consultationFeeMinor)}` }, { value: 'online', label: `Video · ${money(doc.onlineFeeMinor ?? doc.consultationFeeMinor)}` }]} />
-        <SlotPicker doctorId={doc.id} mode={mode} value={slot} onChange={setSlot} />
+        {followUpOf ? <Alert tone="success">{`Follow-up visit: half the chamber fee (${money(Math.round(doc.consultationFeeMinor / 2), doc.currency)}).${date ? ` Suggested date: ${date}.` : ''}`}</Alert> : null}
+        <SlotPicker doctorId={doc.id} mode={mode} value={slot} onChange={setSlot} initialDate={date} />
         {family.length > 0 && (
           <>
             <P small bold>Who is this for?</P>
@@ -60,7 +61,7 @@ export default function DoctorDetail() {
           disabled={!slot}
           busy={a.busy}
           onPress={() => a.run(async () => {
-            const appt = await api.post<{ id: string }>('/appointments', { doctorId: doc.id, scheduledAt: slot, mode, reason: reason || undefined, familyMemberId: forWhom || undefined });
+            const appt = await api.post<{ id: string }>('/appointments', { doctorId: doc.id, scheduledAt: slot, mode, reason: reason || undefined, familyMemberId: forWhom || undefined, followUpOf: followUpOf || undefined });
             router.replace(`/appointment/${appt.id}`);
           })}
         />

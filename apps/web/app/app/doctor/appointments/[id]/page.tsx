@@ -2,16 +2,15 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { Bot, FileDown, Plus, Trash2, Video } from 'lucide-react';
+import { Bot, MessageCircle, Video } from 'lucide-react';
 import { AppointmentStatus, SPECIALTIES, nextStates } from '@medtour/shared';
-import { AiSummary, ReviewBar, openRxPdf } from '@/components/clinical';
+import { AiSummary, ReviewBar } from '@/components/clinical';
 import { IntakeSummary } from '@/components/care';
+import { OrderedReports, RxEditor, VisitSummaryEditor } from '@/components/consult';
 import { AiNotice, Alert, Badge, Button, Card, Field, Input, Loading, PageHeader, Select, SimulatedBadge, StatusChip, Textarea, fmtDate, fmtDay } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 
-type RxItem = { drug: string; dose: string; frequency: string; duration: string; instructions: string };
-const blankItem = (): RxItem => ({ drug: '', dose: '', frequency: '', duration: '', instructions: '' });
 
 export default function Consult() {
   const { id } = useParams<{ id: string }>();
@@ -42,11 +41,19 @@ export default function Consult() {
       <div className="mt-4 grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Notes appt={x} reload={ap.reload} />
-          <Prescription appt={x} />
+          <RxEditor appt={x} onSigned={ap.reload} />
+          {['in_consultation', 'completed'].includes(x.status) && <VisitSummaryEditor appt={x} onChange={ap.reload} />}
           <Refer patientId={x.patientId} />
         </div>
         <div className="space-y-6">
           <Card title="Pre-visit form"><IntakeSummary appt={x} /></Card>
+          {x.status === 'completed' && (
+            <Card title="Follow-up messages">
+              {x.followUp?.threadId ? <Link href={`/app/messages/${x.followUp.threadId}`} className="inline-flex items-center gap-2 text-sm text-teal"><MessageCircle className="h-4 w-4" />Open follow-up chat</Link> : <Button variant="secondary" busy={a.busy} onClick={() => a.run(async () => { const r = await api.post(`/appointments/${x.id}/thread`); window.location.href = `/app/messages/${r.threadId}`; })}><MessageCircle className="h-4 w-4" />Message the patient</Button>}
+              <p className="mt-2 text-xs text-muted">{x.followUp?.open ? `The patient can message until ${fmtDate(x.followUp.openUntil)}.` : 'The patient’s follow-up window is closed; you can still write.'}</p>
+            </Card>
+          )}
+          <OrderedReports appointmentId={x.id} />
           <Assistant patientId={x.patientId} appointmentId={x.id} />
           <PatientSummary s={summary.data} />
         </div>
@@ -137,44 +144,6 @@ function Notes({ appt, reload }: { appt: any; reload: () => void }) {
         {(Object.keys(f) as (keyof typeof f)[]).map((k) => <Field key={k} label={k[0].toUpperCase() + k.slice(1)}><Textarea value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className="min-h-20" /></Field>)}
         <div><Button variant="secondary" busy={a.busy}>Save note</Button></div>
       </form>
-      <Alert tone="error">{a.error}</Alert>
-    </Card>
-  );
-}
-
-function Prescription({ appt }: { appt: any }) {
-  const [items, setItems] = useState<RxItem[]>([blankItem()]);
-  const [f, setF] = useState({ diagnosis: '', advice: '', followUpDate: '', investigations: '' });
-  const [rx, setRx] = useState<any>(null);
-  const a = useAction();
-  const save = (sign: boolean) =>
-    a.run(async () => {
-      setRx(await api.post('/prescriptions', { appointmentId: appt.id, diagnosis: f.diagnosis || undefined, advice: f.advice || undefined, followUpDate: f.followUpDate || undefined, investigations: f.investigations ? f.investigations.split(',').map((s) => s.trim()).filter(Boolean) : [], items: items.filter((i) => i.drug), sign }));
-    });
-  if (rx?.signedAt) return <Card title="Prescription"><Alert tone="success">Signed and sent to the patient.</Alert><Button className="mt-3" variant="secondary" onClick={() => openRxPdf(rx.id)}><FileDown className="h-4 w-4" />View PDF</Button></Card>;
-  return (
-    <Card title="Prescription">
-      <div className="grid gap-3 md:grid-cols-3">
-        <Field label="Diagnosis"><Input value={f.diagnosis} onChange={(e) => setF({ ...f, diagnosis: e.target.value })} /></Field>
-        <Field label="Investigations (comma separated)"><Input value={f.investigations} onChange={(e) => setF({ ...f, investigations: e.target.value })} /></Field>
-        <Field label="Follow-up date"><Input type="date" value={f.followUpDate} onChange={(e) => setF({ ...f, followUpDate: e.target.value })} /></Field>
-      </div>
-      <div className="mt-4 space-y-2">
-        {items.map((it, i) => (
-          <div key={i} className="grid grid-cols-2 gap-2 md:grid-cols-6">
-            {(Object.keys(it) as (keyof RxItem)[]).map((k) => <Input key={k} placeholder={k} value={it[k]} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} className={k === 'instructions' ? 'md:col-span-1' : ''} />)}
-            <button aria-label="Remove line" onClick={() => setItems(items.filter((_, j) => j !== i))} className="justify-self-start"><Trash2 className="h-4 w-4 text-muted" /></button>
-          </div>
-        ))}
-        <Button variant="ghost" onClick={() => setItems([...items, blankItem()])}><Plus className="h-4 w-4" />Add medicine</Button>
-      </div>
-      <div className="mt-3"><Field label="Advice"><Textarea value={f.advice} onChange={(e) => setF({ ...f, advice: e.target.value })} className="min-h-16" /></Field></div>
-      <div className="mt-3 flex gap-2">
-        <Button busy={a.busy} onClick={() => save(true)}>Sign & send</Button>
-        <Button variant="secondary" busy={a.busy} onClick={() => save(false)}>Save draft</Button>
-        {rx && !rx.signedAt && <Button variant="secondary" busy={a.busy} onClick={() => a.run(async () => setRx(await api.post(`/prescriptions/${rx.id}/sign`)))}>Sign saved draft</Button>}
-      </div>
-      <p className="mt-2 text-xs text-muted">Only you can sign. AI suggestions are never added to a prescription automatically.</p>
       <Alert tone="error">{a.error}</Alert>
     </Card>
   );

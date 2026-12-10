@@ -5,8 +5,9 @@ import { AppointmentStatus, nextStates } from '@medtour/shared';
 import { AiSummary, ReviewBar, type RecordSummary } from '@/components/clinical';
 import { NEXT_LABEL } from '@/components/doctor';
 import { IntakeSummary } from '@/components/care';
+import { DrugSuggestions, RxWarnings, VisitSummaryEditor, useRxCheck } from '@/components/consult';
 import { AiNotice, Alert, Badge, Button, Card, Divider, H1, Input, Loading, P, Row, Screen, SectionLabel, SimulatedBadge, StatusChip, colors } from '@/components/ui';
-import { api, fmtDate, fmtDay, notify } from '@/lib/api';
+import { ApiError, api, fmtDate, fmtDay, notify } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
 
 export default function Consult() {
@@ -38,6 +39,7 @@ export default function Consult() {
       <Assistant patientId={x.patientId} appointmentId={x.id} />
       <Notes appt={x} reload={ap.reload} />
       <Prescription appt={x} reload={ap.reload} />
+      {['in_consultation', 'completed'].includes(x.status) && <VisitSummaryEditor appt={x} onChange={ap.reload} />}
     </Screen>
   );
 }
@@ -139,46 +141,70 @@ function Prescription({ appt, reload }: { appt: any; reload: () => void }) {
   const [advice, setAdvice] = useState('');
   const [investigations, setInvestigations] = useState('');
   const [items, setItems] = useState<Item[]>([{ ...blank }]);
+  const [override, setOverride] = useState({ on: false, reason: '' });
+  const [check, setCheck] = useRxCheck(appt.patientId, items.map((i) => i.drug));
+  const templates = useApi<any[]>('/doctors/me/rx-templates');
   const a = useAction();
-  const set = (i: number, k: keyof Item, v: string) => setItems(items.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
+  const set = (i: number, patch: Partial<Item>) => setItems(items.map((it, j) => (j === i ? { ...it, ...patch } : it)));
+  const apply = (src: any) => {
+    setItems(src.items?.length ? src.items.map((i: any) => ({ ...blank, ...i })) : [{ ...blank }]);
+    if (src.diagnosis) setDiagnosis(src.diagnosis);
+    if (src.advice) setAdvice(src.advice);
+    setInvestigations((src.investigations ?? []).join(', '));
+  };
 
   if (rx?.signedAt) return <Card title="Prescription"><Alert tone="success">Signed and sent to the patient.</Alert></Card>;
   if (appt.status !== 'in_consultation' && appt.status !== 'completed') return <Card title="Prescription"><P small muted>Start the consultation to write a prescription.</P></Card>;
 
+  const overrideReason = override.on ? override.reason : undefined;
   const save = (sign: boolean) =>
     a.run(async () => {
-      // A saved draft is signed in place rather than creating a second prescription.
-      if (sign && rx && !rx.signedAt) {
-        setRx(await api.post(`/prescriptions/${rx.id}/sign`));
-        return reload();
+      try {
+        // A saved draft is signed in place rather than creating a second prescription.
+        if (sign && rx && !rx.signedAt) {
+          setRx(await api.post(`/prescriptions/${rx.id}/sign`, { allergyOverrideReason: overrideReason }));
+          return reload();
+        }
+        const r = await api.post('/prescriptions', { appointmentId: appt.id, diagnosis: diagnosis || undefined, advice: advice || undefined, investigations: investigations ? investigations.split(',').map((s) => s.trim()).filter(Boolean) : [], items: items.filter((i) => i.drug), sign, allergyOverrideReason: overrideReason });
+        setRx(r);
+        if (sign) reload();
+      } catch (e) {
+        if (e instanceof ApiError && (e.body as any)?.code === 'RX_ALLERGY_BLOCK') {
+          setCheck((e.body as any).check);
+          throw new Error('Signing blocked: review the allergy warning and give an override reason.');
+        }
+        throw e;
       }
-      const r = await api.post('/prescriptions',{ appointmentId: appt.id, diagnosis: diagnosis || undefined, advice: advice || undefined, investigations: investigations ? investigations.split(',').map((s) => s.trim()).filter(Boolean) : [], items: items.filter((i) => i.drug), sign });
-      setRx(r);
-      if (sign) reload();
     });
 
   return (
     <Card title="Prescription">
+      <Row wrap gap={6}>
+        {(templates.data ?? []).map((t) => <Button key={t.id} small variant="ghost" title={t.name} onPress={() => apply(t)} />)}
+        <Button small variant="ghost" title="Repeat last Rx" busy={a.busy} onPress={() => a.run(async () => { const last = await api.get<any>(`/prescriptions/last?patientId=${appt.patientId}`); if (!last) throw new Error('No earlier prescription from you for this patient.'); apply(last); })} />
+      </Row>
       <Input label="Diagnosis" value={diagnosis} onChangeText={setDiagnosis} />
       {items.map((it, i) => (
         <View key={i} style={{ gap: 6 }}>
           {i > 0 && <Divider />}
-          <Input label={`Medicine ${i + 1}`} value={it.drug} onChangeText={(v) => set(i, 'drug', v)} placeholder="Drug name" />
+          <Input label={`Medicine ${i + 1}`} value={it.drug} onChangeText={(v) => set(i, { drug: v })} placeholder="Generic name" />
+          <DrugSuggestions q={it.drug} onPick={(drug, frequency) => set(i, { drug, frequency: it.frequency || frequency || '' })} />
           <Row>
-            <View style={{ flex: 1 }}><Input value={it.dose} onChangeText={(v) => set(i, 'dose', v)} placeholder="Dose" /></View>
-            <View style={{ flex: 1 }}><Input value={it.frequency} onChangeText={(v) => set(i, 'frequency', v)} placeholder="1+0+1" /></View>
-            <View style={{ flex: 1 }}><Input value={it.duration} onChangeText={(v) => set(i, 'duration', v)} placeholder="Duration" /></View>
+            <View style={{ flex: 1 }}><Input value={it.dose} onChangeText={(v) => set(i, { dose: v })} placeholder="Dose" /></View>
+            <View style={{ flex: 1 }}><Input value={it.frequency} onChangeText={(v) => set(i, { frequency: v })} placeholder="1+0+1" /></View>
+            <View style={{ flex: 1 }}><Input value={it.duration} onChangeText={(v) => set(i, { duration: v })} placeholder="Duration" /></View>
           </Row>
-          <Input value={it.instructions} onChangeText={(v) => set(i, 'instructions', v)} placeholder="Instructions (optional)" />
+          <Input value={it.instructions} onChangeText={(v) => set(i, { instructions: v })} placeholder="Instructions (optional)" />
         </View>
       ))}
       <Button small variant="ghost" title="+ Add medicine" onPress={() => setItems([...items, { ...blank }])} />
+      <RxWarnings check={check} override={override} setOverride={setOverride} />
       <Input label="Tests (comma separated)" value={investigations} onChangeText={setInvestigations} />
       <Input label="Advice" value={advice} onChangeText={setAdvice} multiline />
       {rx && !rx.signedAt && <Alert tone="info">Draft saved.</Alert>}
       <Row>
         <View style={{ flex: 1 }}><Button variant="secondary" title="Save draft" busy={a.busy} onPress={() => save(false)} /></View>
-        <View style={{ flex: 1 }}><Button title="Sign & send" busy={a.busy} onPress={() => save(true)} /></View>
+        <View style={{ flex: 1 }}><Button title="Sign & send" busy={a.busy} disabled={!!check?.blocking && (!override.on || override.reason.trim().length < 5)} onPress={() => save(true)} /></View>
       </Row>
       <Alert>{a.error}</Alert>
     </Card>

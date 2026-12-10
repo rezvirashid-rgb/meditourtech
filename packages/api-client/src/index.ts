@@ -26,6 +26,7 @@ export interface Me {
   mfaRecommended: boolean;
   patientId: string | null;
   doctorId: string | null;
+  doctorSlug?: string | null;
   affiliate: { id: string; code: string; category: string } | null;
   orgs: { id: string; name: string; type: string; role: string }[];
 }

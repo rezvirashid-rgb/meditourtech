@@ -18,7 +18,10 @@ export default function Thread() {
     const iv = setInterval(() => t.reload(), 8000);
     return () => clearInterval(iv);
   }, [t.reload]);
-  useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth' }), [t.data?.messages?.length]);
+  useEffect(() => {
+    // Newer browsers return a Promise from smooth scrolling; never return it as an effect cleanup.
+    end.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [t.data?.messages?.length]);
   if (t.error) return <Alert tone="error">{t.error}</Alert>;
   if (!t.data) return <Loading />;
   return (

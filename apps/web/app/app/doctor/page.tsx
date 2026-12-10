@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { AppointmentStatus, nextStates } from '@medtour/shared';
 import { Alert, Button, Card, Empty, PageHeader, Stat, StatusChip, fmtDate } from '@/components/ui';
 import { api, money } from '@/lib/api';
@@ -10,14 +12,22 @@ const NEXT_LABEL: Record<string, string> = { checked_in: 'Check in', in_consulta
 
 export default function DoctorToday() {
   const { me } = useSession();
-  const appts = useApi<any[]>(`/appointments/doctor?date=${today()}`);
+  const router = useRouter();
+  const clinician = !!me?.permissions.includes('clinical.write');
+  // Front-desk assistants land on their own queue view (no clinical access).
+  useEffect(() => { if (me && !clinician) router.replace('/app/doctor/front-desk'); }, [me, clinician, router]);
+  const appts = useApi<any[]>(clinician ? `/appointments/doctor?date=${today()}` : null);
   const queue = useApi<any>(me?.doctorId ? `/doctors/${me.doctorId}/queue` : null);
   const a = useAction();
   const list = appts.data ?? [];
   const move = (id: string, status: string) => a.run(async () => { await api.post(`/appointments/${id}/status`, { status }); appts.reload(); queue.reload(); });
   return (
     <>
-      <PageHeader title="Today’s chamber" subtitle={new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long' })} />
+      <PageHeader
+        title="Today’s chamber"
+        subtitle={new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'long', day: 'numeric', month: 'long' })}
+        actions={<><Link href="/app/doctor/front-desk" className="text-sm text-teal">Front desk &amp; walk-ins</Link>{me?.doctorSlug && <a href={`/queue/${me.doctorSlug}`} target="_blank" rel="noreferrer" className="text-sm text-teal">Waiting-room screen ↗</a>}</>}
+      />
       <div className="grid gap-4 md:grid-cols-4">
         <Stat label="Appointments" value={list.length} />
         <Stat label="Waiting" value={queue.data?.waiting?.length ?? '—'} />

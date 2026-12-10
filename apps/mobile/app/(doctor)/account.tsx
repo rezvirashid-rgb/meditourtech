@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Badge, Button, Card, H1, Input, Loading, P, Pills, Row, Screen } from '@/components/ui';
+import { Alert, Badge, Button, Card, H1, Input, Loading, P, Pills, Row, Screen, Stat } from '@/components/ui';
 import { RatingText, ReviewList } from '@/components/care';
 import { api, fmtDate, fmtDay, money } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
@@ -26,6 +26,7 @@ export default function Account() {
         )}
       </Card>
       {!me?.mfaEnabled && <Alert tone="warning">Your role handles patient data. Turn on two-factor authentication in the web portal under Security.</Alert>}
+      <EarningsCard />
       {p.data && <Availability doc={p.data} reload={p.reload} />}
       <MyReviews />
       <Card title="Inbox">
@@ -69,6 +70,23 @@ function MyReviews() {
   return (
     <Card title="Patient reviews" right={r.data ? <RatingText rating={r.data.rating ?? 0} count={r.data.count} /> : null}>
       {r.data ? <ReviewList items={r.data.items.slice(0, 5)} /> : <Loading />}
+    </Card>
+  );
+}
+
+function EarningsCard() {
+  const e = useApi<any>('/doctors/me/earnings');
+  if (!e.data) return null;
+  const x = e.data;
+  return (
+    <Card title="Earnings · last 30 days">
+      <Row gap={10}>
+        <Stat label="Consults" value={x.consultsCompleted} />
+        <Stat label="Net to you" value={money(x.netMinor)} />
+      </Row>
+      <P small muted>Online {money(x.onlineMinor)} (platform fee {money(x.platformFeeMinor)}) · chamber cash {money(x.chamberMinor)}</P>
+      <Row><Badge tone="warning">{`SETTLEMENT ${x.settlement.status}`}</Badge></Row>
+      <P small muted>{x.settlement.note}</P>
     </Card>
   );
 }

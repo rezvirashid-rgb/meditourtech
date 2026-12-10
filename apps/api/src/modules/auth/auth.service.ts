@@ -172,6 +172,7 @@ export class AuthService {
       mfaRecommended: roles.some((r) => MFA_REQUIRED_ROLES.includes(r)) && !u.mfaEnabled,
       patientId: u.patientProfile?.id ?? null,
       doctorId: u.doctor?.id ?? null,
+      doctorSlug: u.doctor?.slug ?? null,
       affiliate: u.affiliate ? { id: u.affiliate.id, code: u.affiliate.code, category: u.affiliate.category } : null,
       orgs: u.memberships.map((m) => ({ id: m.orgId, name: m.org.name, type: m.org.type, role: m.role, verificationStatus: m.org.verificationStatus })),
     };

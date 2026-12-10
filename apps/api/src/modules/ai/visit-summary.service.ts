@@ -67,7 +67,8 @@ export class VisitSummaryService {
       followUpDate: rx?.followUpDate ? fmtDate(rx.followUpDate) : null,
     };
     const simulate = () => {
-      const lines: string[] = ['[SIMULATED AI draft — please review and edit before approving]', ''];
+      // The simulated state is shown to the doctor via the AI notice; the text itself is what the patient may receive.
+      const lines: string[] = [];
       lines.push('What we found');
       lines.push(context.diagnosis || context.assessment ? `Your doctor's assessment: ${context.diagnosis ?? context.assessment}.` : 'Your doctor reviewed your symptoms today.');
       if (context.medicines.length) {

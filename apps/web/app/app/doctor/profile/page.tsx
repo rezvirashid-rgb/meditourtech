@@ -18,7 +18,7 @@ export default function DoctorProfile() {
   useEffect(() => {
     if (!d.data) return;
     const x = d.data;
-    setF({ title: x.title, bmdcNumber: x.bmdcNumber ?? '', specialties: x.specialties.join(', '), qualifications: x.qualifications.join(', '), languages: x.languages.join(', '), yearsExperience: x.yearsExperience, bio: x.bio ?? '', city: x.city ?? '', hospitalAffiliation: x.hospitalAffiliation ?? '', fee: x.consultationFeeMinor / 100, onlineFee: x.onlineFeeMinor / 100, avg: x.avgConsultMinutes });
+    setF({ title: x.title, bmdcNumber: x.bmdcNumber ?? '', specialties: x.specialties.join(', '), qualifications: x.qualifications.join(', '), languages: x.languages.join(', '), yearsExperience: x.yearsExperience, bio: x.bio ?? '', city: x.city ?? '', hospitalAffiliation: x.hospitalAffiliation ?? '', fee: x.consultationFeeMinor / 100, onlineFee: x.onlineFeeMinor / 100, avg: x.avgConsultMinutes, fuDays: x.followUpWindowDays });
     setSched(x.schedules.map(({ weekday, startTime, endTime, mode, location, slotMinutes, maxPatients }: any) => ({ weekday, startTime, endTime, mode, location: location ?? '', slotMinutes, maxPatients: maxPatients ?? '' })));
   }, [d.data]);
   if (!f) return <Loading />;
@@ -33,7 +33,7 @@ export default function DoctorProfile() {
             onSubmit={(e) => {
               e.preventDefault();
               a.run(async () => {
-                await api.patch('/doctors/me/profile', { title: f.title, bmdcNumber: f.bmdcNumber || undefined, specialties: csv(f.specialties), qualifications: csv(f.qualifications), languages: csv(f.languages), yearsExperience: +f.yearsExperience, bio: f.bio, city: f.city, hospitalAffiliation: f.hospitalAffiliation, consultationFeeMinor: Math.round(+f.fee * 100), onlineFeeMinor: Math.round(+f.onlineFee * 100), avgConsultMinutes: +f.avg });
+                await api.patch('/doctors/me/profile', { title: f.title, bmdcNumber: f.bmdcNumber || undefined, specialties: csv(f.specialties), qualifications: csv(f.qualifications), languages: csv(f.languages), yearsExperience: +f.yearsExperience, bio: f.bio, city: f.city, hospitalAffiliation: f.hospitalAffiliation, consultationFeeMinor: Math.round(+f.fee * 100), onlineFeeMinor: Math.round(+f.onlineFee * 100), avgConsultMinutes: +f.avg, followUpWindowDays: +f.fuDays });
                 d.reload();
               }, 'Profile saved');
             }}
@@ -49,6 +49,7 @@ export default function DoctorProfile() {
             <Field label="Chamber fee (BDT)"><Input type="number" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} /></Field>
             <Field label="Video fee (BDT)"><Input type="number" value={f.onlineFee} onChange={(e) => setF({ ...f, onlineFee: e.target.value })} /></Field>
             <Field label="Average consult (min)" hint="Used to estimate patients’ waiting time"><Input type="number" value={f.avg} onChange={(e) => setF({ ...f, avg: e.target.value })} /></Field>
+            <Field label="Follow-up message window (days)" hint="Patients can message you about a visit for this many days after it. 0 turns it off."><Input type="number" min={0} max={30} value={f.fuDays} onChange={(e) => setF({ ...f, fuDays: e.target.value })} /></Field>
             <div className="sm:col-span-2"><Field label="About you"><Textarea value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} /></Field></div>
             <div><Button busy={a.busy}>Save profile</Button></div>
           </form>
@@ -79,6 +80,7 @@ export default function DoctorProfile() {
           </div>
           <div className="mt-3"><Alert tone="error">{s.error}</Alert><Alert tone="success">{s.ok}</Alert></div>
         </Card>
+        <Assistants />
         <div className="lg:col-span-2"><MyReviews /></div>
       </div>
     </>
@@ -154,6 +156,34 @@ function MyReviews() {
   return (
     <Card title="Patient reviews" actions={r.data ? <Rating rating={r.data.rating ?? 0} count={r.data.count} size="md" /> : null}>
       {r.data ? <ReviewList items={r.data.items} onReply={async (id, reply) => { await api.post(`/reviews/${id}/reply`, { reply }); r.reload(); }} /> : <Loading />}
+    </Card>
+  );
+}
+
+function Assistants() {
+  const list = useApi<any[]>('/doctors/me/assistants');
+  const [f, setF] = useState({ email: '', phone: '', fullName: '' });
+  const a = useAction();
+  return (
+    <Card title="Front-desk assistants">
+      <p className="mb-3 text-sm text-muted">Assistants manage your queue, walk-ins, check-in and chamber payments. They cannot see notes, prescriptions or medical records.</p>
+      <ul className="mb-3 space-y-2 text-sm">
+        {(list.data ?? []).map((r) => (
+          <li key={r.id} className="flex items-center justify-between rounded-xl bg-soft p-2">
+            <span>{r.user?.fullName}<span className="block text-xs text-muted">{r.user?.email ?? r.user?.phone}</span></span>
+            <Button variant="ghost" busy={a.busy} onClick={() => a.run(async () => { await api.del(`/doctors/me/assistants/${r.id}`); list.reload(); })}>Remove</Button>
+          </li>
+        ))}
+        {list.data && !list.data.length && <li className="text-muted">No assistants yet.</li>}
+      </ul>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Input placeholder="Email" aria-label="Assistant email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <Input placeholder="or phone +8801…" aria-label="Assistant phone" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        <Input placeholder="Full name (new accounts)" aria-label="Assistant name" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
+      </div>
+      <Button className="mt-2" variant="secondary" busy={a.busy} disabled={!f.email && !f.phone} onClick={() => a.run(async () => { await api.post('/doctors/me/assistants', { email: f.email || undefined, phone: f.phone || undefined, fullName: f.fullName || undefined }); setF({ email: '', phone: '', fullName: '' }); list.reload(); }, 'Assistant added.')}>Add assistant</Button>
+      <Alert tone="error">{a.error}</Alert>
+      <Alert tone="success">{a.ok}</Alert>
     </Card>
   );
 }

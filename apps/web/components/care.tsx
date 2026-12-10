@@ -73,8 +73,8 @@ export function FavouriteButton({ doctorId, initial, signedIn, onLogin }: { doct
 }
 
 /** Date strip + free slots. Used for booking and rescheduling. */
-export function SlotPicker({ doctorId, mode, value, onChange, days = 14 }: { doctorId: string; mode: string; value: string | null; onChange: (t: string | null) => void; days?: number }) {
-  const [date, setDate] = useState(dhakaDate(0));
+export function SlotPicker({ doctorId, mode, value, onChange, days = 14, initialDate }: { doctorId: string; mode: string; value: string | null; onChange: (t: string | null) => void; days?: number; initialDate?: string | null }) {
+  const [date, setDate] = useState(initialDate && initialDate >= dhakaDate(0) && initialDate <= dhakaDate(days - 1) ? initialDate : dhakaDate(0));
   const slots = useApi<{ time: string; mode: string; location: string | null }[]>(`/doctors/${doctorId}/slots?date=${date}&mode=${mode}`, [date, mode]);
   return (
     <div>

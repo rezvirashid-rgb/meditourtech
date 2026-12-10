@@ -10,6 +10,7 @@ import { useAction, useSession } from '@/lib/hooks';
 const DEMO = [
   ['Patient', 'patient@revibecare.demo'],
   ['Doctor', 'doctor@revibecare.demo'],
+  ['Front desk', 'assistant@revibecare.demo'],
   ['Hospital (India)', 'hospital@revibecare.demo'],
   ['Diagnostic centre', 'diagnostic@revibecare.demo'],
   ['Agency owner', 'agency@revibecare.demo'],

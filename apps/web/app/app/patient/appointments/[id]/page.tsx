@@ -5,6 +5,7 @@ import { Suspense, useState } from 'react';
 import { CalendarClock, ClipboardList, Video } from 'lucide-react';
 import { PayButton } from '@/components/pay';
 import { IntakeForm, SlotPicker, Stars } from '@/components/care';
+import { BookTests, FollowUpCard, PatientVisitSummary } from '@/components/consult';
 import { Alert, Button, Card, Field, Loading, PageHeader, SimulatedBadge, Stat, StatusChip, Textarea, fmtDate } from '@/components/ui';
 import { api, money } from '@/lib/api';
 import { useAction, useApi } from '@/lib/hooks';
@@ -61,13 +62,21 @@ function AppointmentDetail() {
         </Card>
       )}
 
-      {x.status === 'completed' && <ReviewCard appt={x} onDone={ap.reload} />}
+      <PatientVisitSummary vs={x.visitSummary} />
+      {x.status === 'completed' && <FollowUpCard appt={x} followUpDate={myRx.find((p) => p.followUpDate)?.followUpDate} />}
 
       {myRx.length > 0 && (
         <Card className="mt-6" title="Prescriptions from this visit">
-          {myRx.map((p) => <Link key={p.id} href={`/app/patient/prescriptions#${p.id}`} className="block text-sm text-teal">{p.diagnosis ?? 'Prescription'} · {fmtDate(p.createdAt)}</Link>)}
+          {myRx.map((p) => (
+            <div key={p.id} className="mb-4 last:mb-0">
+              <Link href={`/app/patient/prescriptions#${p.id}`} className="block text-sm text-teal">{p.diagnosis ?? 'Prescription'} · {fmtDate(p.createdAt)}</Link>
+              {p.investigations?.length > 0 && <div className="mt-3"><div className="mb-2 text-xs font-medium uppercase text-muted">Tests your doctor asked for</div><BookTests rxId={p.id} /></div>}
+            </div>
+          ))}
         </Card>
       )}
+
+      {x.status === 'completed' && <ReviewCard appt={x} onDone={ap.reload} />}
     </>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
-import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { BadgeCheck, CalendarOff, Languages, MapPin } from 'lucide-react';
 import { Footer, PublicNav } from '@/components/shell';
 import { Alert, Button, Card, Field, Loading, Select, Textarea, fmtDay } from '@/components/ui';
@@ -9,10 +9,12 @@ import { api, money } from '@/lib/api';
 import { useAction, useApi, useSession } from '@/lib/hooks';
 import type { DoctorCard } from '@/lib/types';
 
-export default function DoctorProfile() {
+function DoctorProfile() {
   const { slug } = useParams<{ slug: string }>();
   const { me } = useSession();
   const router = useRouter();
+  const sp = useSearchParams();
+  const followUpOf = sp.get('followUpOf');
   const d = useApi<DoctorCard>(`/doctors/${slug}`, [me?.id]);
   const reviews = useApi<ReviewItem[]>(d.data ? `/doctors/${d.data.id}/reviews` : null);
   const isPatient = !!me?.roles.includes('patient');
@@ -26,7 +28,7 @@ export default function DoctorProfile() {
   if (!d.data) return <><PublicNav /><Loading /></>;
   const doc = d.data;
   const paused = doc.bookingsPausedUntil && new Date(doc.bookingsPausedUntil) > new Date();
-  const login = () => router.push(`/login?next=/doctors/${slug}`);
+  const login = () => router.push(`/login?next=${encodeURIComponent(`/doctors/${slug}${followUpOf ? `?followUpOf=${followUpOf}` : ''}`)}`);
 
   return (
     <>
@@ -98,8 +100,9 @@ export default function DoctorProfile() {
               </button>
             ))}
           </div>
-          <SlotPicker doctorId={doc.id} mode={mode} value={slot} onChange={setSlot} />
-          {isPatient && (
+          {followUpOf && <div className="mb-3"><Alert tone="success">Follow-up visit: half the chamber fee ({money(Math.round(doc.consultationFeeMinor / 2), doc.currency)}).{sp.get('date') ? ` Your doctor suggested ${fmtDay(sp.get('date')!)}.` : ''}</Alert></div>}
+          <SlotPicker doctorId={doc.id} mode={mode} value={slot} onChange={setSlot} initialDate={sp.get('date')} />
+          {isPatient && !followUpOf && (
             <div className="mt-3">
               <Field label="Who is this appointment for?" hint="Add family members under My health">
                 <Select value={forWhom} onChange={(e) => setForWhom(e.target.value)} options={[{ value: '', label: 'Myself' }, ...((profile.data?.family ?? []) as any[]).map((f) => ({ value: f.id, label: `${f.fullName} (${f.relation})` }))]} />
@@ -115,7 +118,7 @@ export default function DoctorProfile() {
             onClick={() => {
               if (!me) return login();
               a.run(async () => {
-                const appt = await api.post<{ id: string }>('/appointments', { doctorId: doc.id, scheduledAt: slot, mode, reason: reason || undefined, familyMemberId: forWhom || undefined });
+                const appt = await api.post<{ id: string }>('/appointments', { doctorId: doc.id, scheduledAt: slot, mode, reason: reason || undefined, familyMemberId: forWhom || undefined, followUpOf: followUpOf || undefined });
                 router.push(`/app/patient/appointments/${appt.id}?booked=1`);
               });
             }}
@@ -127,5 +130,13 @@ export default function DoctorProfile() {
       </div>
       <Footer />
     </>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<><PublicNav /><Loading /></>}>
+      <DoctorProfile />
+    </Suspense>
   );
 }

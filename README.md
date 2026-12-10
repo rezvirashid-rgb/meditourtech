@@ -53,7 +53,7 @@ staff portals stay on the web for now.
 
 Every account uses the password `Demo@1234`.
 
-`patient@`, `doctor@`, `hospital@`, `diagnostic@`, `agency@`, `agent@`, `affiliate@`, `insurer@`, `bank@`,
+`patient@`, `doctor@`, `assistant@` (front desk), `hospital@`, `diagnostic@`, `agency@`, `agent@`, `affiliate@`, `insurer@`, `bank@`,
 `admin@`, `ops@`, `finance@`, `cm@` (case manager), `support@`, `compliance@` — all `@revibecare.demo`.
 
 `patient@` is 66, so insurance products with a maximum age of 65 correctly reject that account. Use
@@ -70,6 +70,17 @@ Every account uses the password `Demo@1234`.
 - **Doctor availability:** leave dates (doctors see who is already booked), an emergency pause on new bookings, and an optional cap on patients per session.
 
 The policy rules live in `packages/shared/src/status.ts`, so web, mobile and API agree.
+
+## Patient and doctor features (Release 2: "Better consultations")
+
+- **Faster, safer prescribing:** generic-name autocomplete from a reference list of about 90 common medicines (no brand names), templates, "Repeat last Rx" and "Save as template". A live panel flags allergy conflicts, interactions (within the prescription and with current medications) and duplicates. Signing is blocked on an allergy hit until the doctor ticks an override and gives a reason, which goes to the audit log. Interactions only warn. The checks are decision support from a limited, non-exhaustive list.
+- **Visit summary in plain language:** AI drafts it from the doctor's own note and signed prescription (simulated unless a provider is configured). The doctor edits and approves it. Patients only ever see the approved text, and are notified when it is ready.
+- **Follow-up:** after a completed visit the patient can message the doctor until the doctor's follow-up window closes (7 days by default, set on the profile page; 0 turns it off). The doctor can always reply. "Book follow-up visit" opens the doctor's page at half the chamber fee, on the suggested date.
+- **Tests from a prescription:** the patient picks a centre for each prescribed test and books it in one step. The booking is linked to the prescribing doctor, who is notified when the report is ready. Access to the report still follows the care-relationship and consent rules.
+- **Earnings:** completed consultations, fees collected online and at the chamber, the 10% platform fee on online payments, net, and a daily chart. Settlement is marked SIMULATED: the payment provider settles online fees; ReVibe Care does not hold doctors' funds.
+- **Front-desk assistant:** doctors add assistants from the profile page. Assistants see the day's queue, add walk-ins (the patient gets a token and can later sign in by OTP), check patients in, mark no-shows and record chamber cash. They cannot open notes, prescriptions or records. The waiting-room screen (`/queue/<doctor-slug>`) shows token numbers only. Demo assistant: `assistant@revibecare.demo`.
+
+Prescribing helpers live in `packages/shared/src/prescribing.ts`, and the drug list is in `apps/api/prisma/drugs-data.ts`.
 
 ## AI
 

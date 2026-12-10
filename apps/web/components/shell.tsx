@@ -27,10 +27,12 @@ const NAV: Record<Me['portal'], Item[]> = {
     { href: '/app/patient/privacy', label: 'Consent & privacy', icon: ShieldCheck },
   ],
   doctor: [
-    { href: '/app/doctor', label: 'Today', icon: Home },
-    { href: '/app/doctor/appointments', label: 'Appointments', icon: CalendarDays },
-    { href: '/app/cases', label: 'Referrals abroad', icon: Plane },
-    { href: '/app/doctor/profile', label: 'Profile & schedule', icon: Stethoscope },
+    { href: '/app/doctor', label: 'Today', icon: Home, perm: 'clinical.write' },
+    { href: '/app/doctor/appointments', label: 'Appointments', icon: CalendarDays, perm: 'clinical.write' },
+    { href: '/app/doctor/front-desk', label: 'Front desk', icon: ClipboardList, perm: 'appointments.front_desk' },
+    { href: '/app/doctor/earnings', label: 'Earnings', icon: Banknote, perm: 'clinical.write' },
+    { href: '/app/cases', label: 'Referrals abroad', icon: Plane, perm: 'clinical.write' },
+    { href: '/app/doctor/profile', label: 'Profile & schedule', icon: Stethoscope, perm: 'clinical.write' },
     { href: '/app/affiliate', label: 'Referral earnings', icon: Wallet },
   ],
   hospital: [

@@ -58,8 +58,8 @@ export function FavouriteToggle({ doctorId, initial }: { doctorId: string; initi
   );
 }
 
-export function SlotPicker({ doctorId, mode, value, onChange }: { doctorId: string; mode: string; value: string | null; onChange: (t: string | null) => void }) {
-  const [date, setDate] = useState(dhakaDate(0));
+export function SlotPicker({ doctorId, mode, value, onChange, initialDate }: { doctorId: string; mode: string; value: string | null; onChange: (t: string | null) => void; initialDate?: string }) {
+  const [date, setDate] = useState(initialDate && initialDate >= dhakaDate(0) && initialDate <= dhakaDate(9) ? initialDate : dhakaDate(0));
   const slots = useApi<{ time: string }[]>(`/doctors/${doctorId}/slots?date=${date}&mode=${mode}`, [date, mode]);
   const days = Array.from({ length: 10 }, (_, i) => dhakaDate(i));
   return (
