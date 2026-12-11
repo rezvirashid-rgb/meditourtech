@@ -9,7 +9,7 @@ export default function InsurancePage() {
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-8">
         <div>
           <h1 className="text-2xl font-semibold text-navy">Insurance & medical financing</h1>
-          <p className="text-sm text-muted">We help you compare and apply. Licensed insurers and banks make every underwriting and lending decision. ReVibe Care is not an insurer or a lender.</p>
+          <p className="text-sm text-muted">We help you compare and apply. Licensed insurers and banks make every underwriting and lending decision. Revibe Care is not an insurer or a lender.</p>
         </div>
         <InsuranceList />
         <EmiCalculator />

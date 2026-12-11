@@ -16,7 +16,7 @@ function Referral() {
       .catch(() => undefined)
       .finally(() => router.replace(sp.get('to')?.startsWith('/') ? sp.get('to')! : '/'));
   }, [code, sp, router]);
-  return <Loading label="Taking you to ReVibe Care…" />;
+  return <Loading label="Taking you to Revibe Care…" />;
 }
 
 export default function ReferralPage() {

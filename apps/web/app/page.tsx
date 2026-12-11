@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowRight, BadgeCheck, Bot, Building2, CalendarCheck, FileLock2, Globe2, HeartPulse, Search, ShieldCheck, Stethoscope, Wallet } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Bot, Building2, CalendarCheck, FileLock2, Globe2, Search, ShieldCheck, Stethoscope, Wallet } from 'lucide-react';
 import { DESTINATIONS } from '@medtour/shared';
-import { Footer, PublicNav } from '@/components/shell';
+import { Footer, LogoMark, PublicNav } from '@/components/shell';
 import { useApi } from '@/lib/hooks';
 
 export default function Home() {
@@ -16,10 +16,10 @@ export default function Home() {
   return (
     <>
       <PublicNav />
-      <section className="bg-navy text-white">
+      <section className="bg-teal text-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 md:grid-cols-2 md:py-24">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs"><BadgeCheck className="h-4 w-4 text-turquoise" /> Verified doctors · Accredited hospitals · Consent-first records</span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs"><BadgeCheck className="h-4 w-4 text-mint" /> Verified doctors · Accredited hospitals · Consent-first records</span>
             <h1 className="mt-5 text-4xl font-semibold leading-tight md:text-5xl">The right care, at home or abroad.</h1>
             <p className="mt-4 max-w-xl text-white/75">Book Bangladeshi specialists, keep your medical records in one secure place, and compare treatment options in India, Thailand, Singapore, Malaysia and the UAE — with a care team and clinician-reviewed AI beside you.</p>
             <form
@@ -31,7 +31,7 @@ export default function Home() {
             >
               <Search className="ml-2 mt-2.5 h-5 w-5 text-muted" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Doctor, specialty or hospital" className="flex-1 bg-transparent px-2 text-sm text-charcoal outline-none" aria-label="Search doctors" />
-              <button className="rounded-xl bg-teal px-5 py-2 text-sm font-medium">Search</button>
+              <button className="rounded-xl bg-navy px-5 py-2 text-sm font-medium">Search</button>
             </form>
             <div className="mt-4 flex flex-wrap gap-2 text-xs">
               {specialties.data?.slice(0, 6).map((s) => (
@@ -47,7 +47,7 @@ export default function Home() {
               { icon: Wallet, title: 'Pay your way', body: 'bKash, Nagad, cards, insurance and medical loans from partner banks.', href: '/insurance' },
             ].map((c) => (
               <Link key={c.title} href={c.href} className="rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 hover:bg-white/10">
-                <c.icon className="h-6 w-6 text-turquoise" />
+                <c.icon className="h-6 w-6 text-mint" />
                 <div className="mt-3 font-medium">{c.title}</div>
                 <p className="mt-1 text-sm text-white/70">{c.body}</p>
               </Link>
@@ -101,8 +101,8 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4">
-        <div className="flex flex-col items-start gap-4 rounded-2xl bg-teal p-8 text-white md:flex-row md:items-center">
-          <HeartPulse className="h-10 w-10" />
+        <div className="flex flex-col items-start gap-4 rounded-2xl bg-navy p-8 text-white md:flex-row md:items-center">
+          <LogoMark light className="h-12 w-12" />
           <div className="flex-1">
             <div className="text-xl font-semibold">Are you a hospital, agency, doctor or affiliate?</div>
             <p className="text-sm text-white/80">Join the network, receive qualified enquiries and track earnings transparently.</p>

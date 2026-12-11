@@ -78,13 +78,28 @@ const COMMON: Item[] = [
   { href: '/app/settings', label: 'Security', icon: KeyRound },
 ];
 
+export function LogoMark({ light, className = 'h-8 w-8' }: { light?: boolean; className?: string }) {
+  const petal = 'M0-50C7-42 11-35 11-28C11-20 6-12 0-8C-6-12-11-20-11-28C-11-35-7-42 0-50Z';
+  const vertical = light ? '#FFFFFF' : '#0F6B6B';
+  const horizontal = light ? '#C4EEE4' : '#2FA39A';
+  return (
+    <svg viewBox="-50 -50 100 100" className={className} aria-hidden="true">
+      <path d={petal} fill={vertical} />
+      <path d={petal} fill={horizontal} transform="rotate(90)" />
+      <path d={petal} fill={vertical} transform="rotate(180)" />
+      <path d={petal} fill={horizontal} transform="rotate(270)" />
+      <circle r="8" fill={light ? '#FFB3A1' : '#F2765E'} />
+    </svg>
+  );
+}
+
 export function Logo({ light }: { light?: boolean }) {
   return (
-    <Link href="/" className={`flex items-center gap-2 font-semibold ${light ? 'text-white' : 'text-navy'}`}>
-      <span className="grid h-8 w-8 place-items-center rounded-xl bg-linear-to-br from-teal to-turquoise text-white">
-        <HeartPulse className="h-5 w-5" />
+    <Link href="/" className={`flex items-center gap-2 whitespace-nowrap text-xl tracking-tight ${light ? 'text-white' : 'text-navy'}`}>
+      <LogoMark light={light} />
+      <span>
+        <span className="font-semibold">Revibe</span> <span className={light ? 'text-mint' : 'text-teal'}>Care</span>
       </span>
-      ReVibe Care
     </Link>
   );
 }

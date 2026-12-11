@@ -21,7 +21,7 @@ export default function DocsPage() {
           <p className="mt-2 text-sm text-muted">Organisation admins create keys under <b>API & webhooks</b>. Scopes: <code>leads.create</code>, <code>leads.read.own</code>, <code>hospitals.read</code>, <code>doctors.read</code>.</p>
         </Card>
         <Card title="Webhooks">
-          <p className="text-sm text-muted">Each delivery carries <code>X-ReVibe-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code>, where v1 = HMAC-SHA256(secret, `$&#123;t&#125;.$&#123;body&#125;`). Reject deliveries older than 5 minutes. Payloads contain only IDs: fetch the details with your API key, so medical data never travels in webhooks.</p>
+          <p className="text-sm text-muted">Each delivery carries <code>X-Revibe-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code>, where v1 = HMAC-SHA256(secret, `$&#123;t&#125;.$&#123;body&#125;`). Reject deliveries older than 5 minutes. Payloads contain only IDs: fetch the details with your API key, so medical data never travels in webhooks.</p>
         </Card>
       </div>
       <Footer />

@@ -21,7 +21,7 @@ function DailyBars({ days }: { days: Day[] }) {
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Fees collected per day">
-        <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--color-line, #DDE5EE)" />
+        <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--color-line, #E7E1D8)" />
         {days.map((d, i) => {
           const x = pad.l + i * step + (step - bw) / 2;
           const top = y(d.grossMinor);
@@ -31,9 +31,9 @@ function DailyBars({ days }: { days: Day[] }) {
             <g key={d.date} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <rect x={pad.l + i * step} y={pad.t} width={step} height={H - pad.t - pad.b} fill="transparent" />
               {d.grossMinor > 0 && (
-                <path d={`M${x},${H - pad.b} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${H - pad.b} Z`} fill="#0A6EBD" opacity={hover == null || hover === i ? 1 : 0.55} />
+                <path d={`M${x},${H - pad.b} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${H - pad.b} Z`} fill="#0F6B6B" opacity={hover == null || hover === i ? 1 : 0.55} />
               )}
-              {(i === 0 || i === days.length - 1 || (i % 7 === 0 && days.length - 1 - i >= 4)) && <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#5B6B7C">{short(d.date)}</text>}
+              {(i === 0 || i === days.length - 1 || (i % 7 === 0 && days.length - 1 - i >= 4)) && <text x={x + bw / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#4F6368">{short(d.date)}</text>}
             </g>
           );
         })}

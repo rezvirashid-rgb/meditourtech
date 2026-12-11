@@ -23,7 +23,7 @@ export default function QueueScreen() {
     <main className="flex min-h-screen flex-col bg-navy p-10 text-white">
       <header className="flex items-start justify-between">
         <div>
-          <div className="text-sm uppercase tracking-widest text-turquoise">ReVibe Care · Chamber queue</div>
+          <div className="text-sm uppercase tracking-widest text-turquoise">Revibe Care · Chamber queue</div>
           <h1 className="mt-1 text-4xl font-semibold">{doc?.user?.fullName ?? '…'}</h1>
           <div className="text-white/70">{doc?.specialties?.join(', ')}</div>
         </div>

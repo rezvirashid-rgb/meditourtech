@@ -5,7 +5,7 @@ import { Alert, Button, Card, Input, Loading, PageHeader, Stat, StatusChip, Tabl
 import { api, money } from '@/lib/api';
 import { useAction, useApi, useSession } from '@/lib/hooks';
 
-/** Insurer & bank portal: the partner, not ReVibe Care, makes every underwriting / credit decision. */
+/** Insurer & bank portal: the partner, not Revibe Care, makes every underwriting / credit decision. */
 export default function PartnerPortal() {
   const { me } = useSession();
   const q = useApi<{ insurance: any[]; loans: any[] }>('/marketplace/partner/applications');

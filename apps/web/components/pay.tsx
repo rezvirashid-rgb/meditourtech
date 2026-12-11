@@ -7,7 +7,7 @@ import { Alert, Button, Select, SimulatedBadge } from './ui';
 
 type Purpose = 'consultation' | 'diagnostic_test' | 'treatment_deposit' | 'treatment_balance' | 'insurance_premium';
 
-/** Opens the (simulated) payment gateway. Card details are never collected or stored by ReVibe Care. */
+/** Opens the (simulated) payment gateway. Card details are never collected or stored by Revibe Care. */
 export function PayButton({ purpose, purposeId, label = 'Pay now', onPaid }: { purpose: Purpose; purposeId: string; label?: string; onPaid?: () => void }) {
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState('bkash');

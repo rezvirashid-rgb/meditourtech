@@ -60,7 +60,7 @@ export default function Integrations() {
             <Field label="HTTPS endpoint"><Input value={h.url} onChange={(e) => setH({ ...h, url: e.target.value })} placeholder="https://example.com/revibecare/webhooks" /></Field>
             <div className="grid max-h-40 grid-cols-2 gap-1 overflow-y-auto text-xs">{DOMAIN_EVENTS.map((ev) => <label key={ev} className="flex items-center gap-1"><input type="checkbox" checked={h.events.includes(ev)} onChange={() => setH({ ...h, events: toggle(h.events, ev) })} />{ev}</label>)}</div>
             <Button disabled={!h.url || !h.events.length} busy={a.busy} onClick={() => a.run(async () => { const r = await api.post<{ secret: string }>('/webhooks', h); setSecret(r.secret); setH({ url: '', events: ['case.status_changed'] }); hooks.reload(); })}>Subscribe</Button>
-            <p className="text-xs text-muted">Payloads contain IDs only and are signed with HMAC-SHA256 (header X-ReVibe-Signature). Failed deliveries are retried with backoff.</p>
+            <p className="text-xs text-muted">Payloads contain IDs only and are signed with HMAC-SHA256 (header X-Revibe-Signature). Failed deliveries are retried with backoff.</p>
           </div>
         </Card>
       </div>
