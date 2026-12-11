@@ -60,7 +60,7 @@ export default function Home() {
         <h2 className="text-2xl font-semibold text-navy">Popular treatments abroad</h2>
         <p className="mt-1 text-sm text-muted">Indicative package ranges published by hospitals. Final prices come with each hospital’s quotation.</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {treatments.data?.slice(0, 8).map((t) => (
+          {treatments.data?.filter((t) => t._count.packages > 0).slice(0, 8).map((t) => (
             <Link key={t.slug} href={`/treatments/${t.slug}`} className="group rounded-2xl border border-line bg-white p-5 hover:border-teal">
               <div className="text-xs text-teal">{t.specialty}</div>
               <div className="mt-1 font-medium text-navy">{t.name}</div>

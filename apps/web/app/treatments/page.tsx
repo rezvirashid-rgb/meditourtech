@@ -7,7 +7,7 @@ import { useApi } from '@/lib/hooks';
 
 export default function TreatmentsPage() {
   const t = useApi<{ slug: string; name: string; specialty: string; description: string; _count: { packages: number } }[]>('/treatments');
-  const groups = Object.entries((t.data ?? []).reduce<Record<string, NonNullable<typeof t.data>>>((acc, x) => ((acc[x.specialty] ??= []).push(x), acc), {}));
+  const groups = Object.entries((t.data ?? []).filter((x) => x._count.packages > 0).reduce<Record<string, NonNullable<typeof t.data>>>((acc, x) => ((acc[x.specialty] ??= []).push(x), acc), {}));
   return (
     <>
       <PublicNav />
@@ -23,7 +23,7 @@ export default function TreatmentsPage() {
                 <Link key={x.slug} href={`/treatments/${x.slug}`} className="group rounded-2xl border border-line bg-white p-5 hover:border-teal">
                   <div className="font-medium text-navy">{x.name}</div>
                   <p className="mt-1 line-clamp-2 text-sm text-muted">{x.description}</p>
-                  <div className="mt-3 flex items-center justify-between text-xs text-muted">{x._count.packages} hospitals <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></div>
+                  <div className="mt-3 flex items-center justify-between text-xs text-muted">{x._count.packages} {x._count.packages === 1 ? 'package' : 'packages'} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" /></div>
                 </Link>
               ))}
             </div>

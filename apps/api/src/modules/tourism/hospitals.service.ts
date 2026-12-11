@@ -37,7 +37,7 @@ export class HospitalsService {
   async bySlug(slug: string) {
     return orThrow(
       await this.prisma.hospital.findFirst({
-        where: { OR: [{ slug }, { id: slug }] },
+        where: { OR: [{ slug }, { id: slug }], org: { verificationStatus: 'verified' } },
         include: { ...hospitalCard, packages: { where: { active: true }, include: { treatment: { select: { slug: true, name: true, specialty: true } } } } },
       }),
       'Hospital',
@@ -45,7 +45,7 @@ export class HospitalsService {
   }
 
   treatments(specialty?: string) {
-    return this.prisma.treatment.findMany({ where: specialty ? { specialty } : {}, orderBy: { name: 'asc' }, include: { _count: { select: { packages: true } } } });
+    return this.prisma.treatment.findMany({ where: specialty ? { specialty } : {}, orderBy: { name: 'asc' }, include: { _count: { select: { packages: { where: { active: true, hospital: { org: { verificationStatus: 'verified' } } } } } } } });
   }
 
   /** Treatment page: every active package across hospitals with an indicative BDT range for comparison. */
@@ -53,7 +53,7 @@ export class HospitalsService {
     const t = orThrow(
       await this.prisma.treatment.findUnique({
         where: { slug },
-        include: { packages: { where: { active: true }, include: { hospital: { select: { id: true, slug: true, country: true, city: true, accreditations: true, rating: true, org: { select: { name: true } } } } } } },
+        include: { packages: { where: { active: true, hospital: { org: { verificationStatus: 'verified' } } }, include: { hospital: { select: { id: true, slug: true, country: true, city: true, accreditations: true, rating: true, org: { select: { name: true } } } } } } },
       }),
       'Treatment',
     );
