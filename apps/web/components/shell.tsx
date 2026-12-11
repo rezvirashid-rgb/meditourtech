@@ -205,7 +205,7 @@ export function Footer() {
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm md:grid-cols-4">
         <div>
           <Logo light />
-          <p className="mt-3 text-xs text-white/60">Demo platform. All doctors, hospitals and organisations shown are fictional.</p>
+          <p className="mt-3 text-xs text-white/60">Demo platform. Doctors and some hospitals shown are fictional examples. Package prices are indicative.</p>
         </div>
         <div className="space-y-1">
           <div className="font-medium text-white">Patients</div>

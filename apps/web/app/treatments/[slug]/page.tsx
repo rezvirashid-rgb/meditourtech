@@ -50,13 +50,13 @@ export default function TreatmentPage() {
                   <tr key={p.id} className="border-b border-line/60 align-top last:border-0">
                     <td className="py-3">
                       <Link href={`/hospitals/${p.hospital.slug}`} className="font-medium text-navy hover:text-teal">{p.hospital.org.name}</Link>
-                      <div className="text-xs text-muted">{p.hospital.city}, {countryName(p.hospital.country)} · <Star className="inline h-3 w-3 text-warning" /> {p.hospital.rating.toFixed(1)}</div>
+                      <div className="text-xs text-muted">{p.hospital.city}, {countryName(p.hospital.country)} {p.hospital.rating > 0 && <> · <Star className="inline h-3 w-3 text-warning" /> {p.hospital.rating.toFixed(1)}</>}</div>
                       <div className="mt-1 flex gap-1">{p.hospital.accreditations.map((a) => <Badge key={a}><Award className="h-3 w-3" />{a}</Badge>)}</div>
                     </td>
                     <td className="py-3">{p.name}<div className="text-xs text-muted">{p.inclusions.slice(0, 3).join(', ')}</div></td>
-                    <td className="py-3">{p.lengthOfStayDays} days</td>
-                    <td className="py-3 text-right">{money(p.priceMinMinor, p.currency)} – {money(p.priceMaxMinor, p.currency)}</td>
-                    <td className="py-3 text-right font-medium text-navy">{money(p.indicativeBdtMinMinor)} – {money(p.indicativeBdtMaxMinor)}</td>
+                    <td className="py-3">{p.lengthOfStayDays > 0 ? `${p.lengthOfStayDays} days` : '—'}</td>
+                    <td className="py-3 text-right">{money(p.priceMinMinor, p.currency)}{p.priceMaxMinor > p.priceMinMinor && ` – ${money(p.priceMaxMinor, p.currency)}`}</td>
+                    <td className="py-3 text-right font-medium text-navy">{money(p.indicativeBdtMinMinor)}{p.indicativeBdtMaxMinor > p.indicativeBdtMinMinor && ` – ${money(p.indicativeBdtMaxMinor)}`}</td>
                   </tr>
                 ))}
               </tbody>

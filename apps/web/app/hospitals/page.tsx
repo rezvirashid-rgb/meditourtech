@@ -26,7 +26,7 @@ function List() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <h1 className="text-2xl font-semibold text-navy">Hospitals abroad</h1>
-      <p className="text-sm text-muted">Accredited partner hospitals in India, Thailand, Singapore, Malaysia and the UAE. Your records are only shared with a hospital when you allow it.</p>
+      <p className="text-sm text-muted">Accredited hospitals in India, Thailand, Singapore, Malaysia and the UAE. Your records are only shared with a hospital when you allow it.</p>
       <div className="mt-6 grid gap-3 md:grid-cols-3">
         <Select aria-label="Country" value={sp.get('country') ?? ''} onChange={(e) => set('country', e.target.value)} options={[{ value: '', label: 'All countries' }, ...DESTINATIONS.filter((d) => d.code !== 'BD').map((d) => ({ value: d.code, label: d.name }))]} />
         <Select aria-label="Accreditation" value={sp.get('accreditation') ?? ''} onChange={(e) => set('accreditation', e.target.value)} options={[{ value: '', label: 'Any accreditation' }, 'JCI', 'NABH', 'MSQH', 'HA Thailand']} />
@@ -35,7 +35,7 @@ function List() {
       {res.loading && <Loading />}
       {res.data && !res.data.length && <div className="mt-6"><Empty>No hospitals match these filters.</Empty></div>}
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {res.data?.map((h) => (
+        {res.data && [...res.data].sort((a, b) => Number(a.rating > 0) - Number(b.rating > 0)).map((h) => (
           <Link key={h.id} href={`/hospitals/${h.slug}`} className="flex flex-col rounded-2xl border border-line bg-white p-5 hover:border-teal">
             <div className="text-xs text-teal">{countryName(h.country)}</div>
             <div className="font-semibold text-navy">{h.org.name}</div>
@@ -45,8 +45,12 @@ function List() {
               {h.accreditations.map((a) => <Badge key={a}><Award className="h-3 w-3" />{a}</Badge>)}
             </div>
             <div className="mt-auto flex items-center gap-4 pt-4 text-xs text-muted">
-              <span className="flex items-center gap-1"><Star className="h-3 w-3 text-warning" />{h.rating.toFixed(1)}</span>
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" />Replies in ~{h.responseHours}h</span>
+              {h.rating > 0 && (
+                <>
+                  <span className="flex items-center gap-1"><Star className="h-3 w-3 text-warning" />{h.rating.toFixed(1)}</span>
+                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />Replies in ~{h.responseHours}h</span>
+                </>
+              )}
               <span>{h._count?.packages ?? 0} packages</span>
             </div>
           </Link>

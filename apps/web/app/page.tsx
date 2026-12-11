@@ -58,7 +58,7 @@ export default function Home() {
 
       <section className="mx-auto max-w-7xl px-4 py-14">
         <h2 className="text-2xl font-semibold text-navy">Popular treatments abroad</h2>
-        <p className="mt-1 text-sm text-muted">Indicative package ranges published by partner hospitals. Final prices come with each hospital’s quotation.</p>
+        <p className="mt-1 text-sm text-muted">Indicative package ranges published by hospitals. Final prices come with each hospital’s quotation.</p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {treatments.data?.slice(0, 8).map((t) => (
             <Link key={t.slug} href={`/treatments/${t.slug}`} className="group rounded-2xl border border-line bg-white p-5 hover:border-teal">
