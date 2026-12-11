@@ -7,22 +7,6 @@ import { Alert, Button, Field, Input, SimulatedBadge } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAction, useSession } from '@/lib/hooks';
 
-const DEMO = [
-  ['Patient', 'patient@revibecare.demo'],
-  ['Doctor', 'doctor@revibecare.demo'],
-  ['Front desk', 'assistant@revibecare.demo'],
-  ['Hospital (India)', 'hospital@revibecare.demo'],
-  ['Diagnostic centre', 'diagnostic@revibecare.demo'],
-  ['Agency owner', 'agency@revibecare.demo'],
-  ['Agent', 'agent@revibecare.demo'],
-  ['Affiliate', 'affiliate@revibecare.demo'],
-  ['Insurer', 'insurer@revibecare.demo'],
-  ['Bank', 'bank@revibecare.demo'],
-  ['Case manager', 'cm@revibecare.demo'],
-  ['Finance', 'finance@revibecare.demo'],
-  ['Super admin', 'admin@revibecare.demo'],
-];
-
 function LoginForm() {
   const router = useRouter();
   const next = useSearchParams().get('next') ?? '/app';
@@ -50,24 +34,6 @@ function LoginForm() {
         <div className="mt-auto">
           <h1 className="text-3xl font-semibold">Welcome back.</h1>
           <p className="mt-2 max-w-sm text-white/70">One account for appointments, records, treatment abroad and partner tools.</p>
-          <div className="mt-8 rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
-            <div className="mb-2 text-xs font-medium uppercase tracking-wide text-white/60">Demo accounts · password Demo@1234</div>
-            <div className="grid grid-cols-2 gap-1 text-sm">
-              {DEMO.map(([label, e]) => (
-                <button
-                  key={e}
-                  className="rounded-lg px-2 py-1 text-left hover:bg-white/10"
-                  onClick={() => {
-                    setMode('password');
-                    setEmail(e);
-                    setPassword('Demo@1234');
-                  }}
-                >
-                  <span className="text-turquoise">{label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
       <div className="flex items-center justify-center p-6">
