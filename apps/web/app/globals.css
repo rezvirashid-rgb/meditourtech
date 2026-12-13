@@ -36,3 +36,12 @@ html, body { background: var(--color-soft); color: var(--color-charcoal); }
   .drift, .breathe { animation: none; }
   .petal { transition: none; }
 }
+
+/* ── Garden walk: each card opens one line at a time ── */
+.still-fade { transition: opacity 1.2s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .step-card { opacity: 0; transform: translateY(28px) scale(.98); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .7, .2, 1); }
+  .step-card .step-row { opacity: 0; transform: translateY(10px); transition: opacity .6s ease, transform .6s ease; transition-delay: calc(.35s + var(--i) * .28s); }
+  .step-card.is-open, .step-card.is-open .step-row, .step-card:focus-within, .step-card:focus-within .step-row { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .still-fade { transition: none; } }

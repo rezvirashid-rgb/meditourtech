@@ -6,3 +6,4 @@ export * from './finance';
 export * from './events';
 export * from './ai';
 export * from './prescribing';
+export * from './journey';

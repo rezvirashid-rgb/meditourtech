@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Me } from '@/lib/api';
 import { useApi, useSession } from '@/lib/hooks';
+import { LangSwitch } from '@/lib/lang';
 import { Loading } from './ui';
 
 type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: string };
@@ -184,13 +185,14 @@ export function PublicNav() {
           <Link href="/insurance" className="hover:text-navy">Insurance & financing</Link>
           <Link href="/partners" className="hover:text-navy">Partners</Link>
         </nav>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          <LangSwitch />
           {me ? (
             <Link href="/app" className="rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white">My dashboard</Link>
           ) : (
             <>
-              <Link href="/login" className="rounded-xl px-4 py-2 text-sm font-medium text-navy hover:bg-soft">Sign in</Link>
-              <Link href="/register" className="rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white">Get started</Link>
+              <Link href="/login" className="rounded-xl px-2 py-2 text-sm font-medium text-navy hover:bg-soft sm:px-4">Sign in</Link>
+              <Link href="/register" className="hidden rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white sm:block">Get started</Link>
             </>
           )}
         </div>
