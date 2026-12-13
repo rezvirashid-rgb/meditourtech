@@ -2,14 +2,16 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ArrowDown, ArrowRight, Building2, FileLock2, Search, ShieldCheck, Stethoscope } from 'lucide-react';
-import { DESTINATIONS } from '@medtour/shared';
+import { ArrowDown, ArrowRight, FileLock2, HeartHandshake, MapPin, Search, ShieldCheck, Stethoscope } from 'lucide-react';
 import { Footer, LogoMark, PublicNav } from '@/components/shell';
 import { GardenWalk } from '@/components/garden/garden-walk';
 import { Reveal } from '@/components/journey';
 import { COPY } from '@/lib/home-copy';
 import { useApi } from '@/lib/hooks';
 import { usePrefs } from '@/lib/lang';
+import { COMPANION } from '@/lib/companion-copy';
+import { PAGES } from '@/lib/pages-copy';
+import { countryName, type HospitalCard } from '@/lib/types';
 
 export default function Home() {
   const router = useRouter();
@@ -17,6 +19,7 @@ export default function Home() {
   const { lang, who, setWho } = usePrefs();
   const t = COPY[lang];
   const treatments = useApi<{ slug: string; name: string; specialty: string; _count: { packages: number } }[]>('/treatments');
+  const hospitals = useApi<HospitalCard[]>('/hospitals');
 
   return (
     <div lang={lang}>
@@ -75,18 +78,28 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Destinations */}
+      {/* Destinations: the hospitals we can actually show */}
       <section className="mx-auto max-w-7xl px-4 py-14">
         <Reveal><h2 className="text-2xl font-semibold text-navy md:text-3xl">{t.dTitle}</h2></Reveal>
-        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-5">
-          {DESTINATIONS.filter((d) => d.code !== 'BD').map((d, i) => (
-            <Reveal key={d.code} delay={i * 60}>
-              <Link href={`/hospitals?country=${d.code}`} className="block rounded-3xl border border-line bg-white p-5 text-center transition hover:-translate-y-1 hover:border-teal">
-                <Building2 className="mx-auto h-6 w-6 text-teal" />
-                <div className="mt-2 font-medium text-navy">{d.name}</div>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {hospitals.data?.slice(0, 6).map((h, i) => (
+            <Reveal key={h.id} delay={i * 60}>
+              <Link href={`/hospitals/${h.slug}`} className="block h-full rounded-3xl border border-line bg-white p-6 transition hover:-translate-y-1 hover:border-teal">
+                <div className="text-lg font-semibold text-navy">{h.org.name}</div>
+                <div className="mt-1 flex items-center gap-1.5 text-sm text-muted"><MapPin aria-hidden className="h-4 w-4 text-teal" />{h.city}, {countryName(h.country)}</div>
+                <div className="mt-4 text-sm text-teal">{PAGES[lang].hospitals.packages(h._count?.packages ?? 0)}</div>
               </Link>
             </Reveal>
           ))}
+        </div>
+      </section>
+
+      {/* Companions */}
+      <section className="mx-auto max-w-7xl px-4 pb-14">
+        <div className="flex flex-col items-start gap-5 rounded-3xl bg-turquoise-100 p-6 md:flex-row md:items-center md:p-10">
+          <HeartHandshake aria-hidden className="h-12 w-12 shrink-0 text-teal" />
+          <div className="flex-1"><h2 className="text-2xl font-semibold text-navy">{COMPANION[lang].title}</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed">{COMPANION[lang].lead}</p></div>
+          <Link href="/companions" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-teal px-5 text-sm font-medium text-white">{PAGES[lang].hospital.withBtn}<ArrowRight aria-hidden className="h-4 w-4" /></Link>
         </div>
       </section>
 

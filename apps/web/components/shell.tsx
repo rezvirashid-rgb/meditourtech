@@ -8,7 +8,8 @@ import {
 } from 'lucide-react';
 import type { Me } from '@/lib/api';
 import { useApi, useSession } from '@/lib/hooks';
-import { LangSwitch } from '@/lib/lang';
+import { LangSwitch, usePrefs } from '@/lib/lang';
+import { PAGES } from '@/lib/pages-copy';
 import { Loading } from './ui';
 
 type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; perm?: string };
@@ -174,29 +175,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 export function PublicNav() {
   const { me } = useSession();
+  const { lang } = usePrefs();
+  const path = usePathname();
+  const t = PAGES[lang].nav;
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  const links = [['/doctors', t.doctors], ['/hospitals', t.hospitals], ['/treatments', t.treatments], ['/companions', t.companions], ['/insurance', t.insurance], ['/partners', t.partners]] as const;
+  const on = (href: string) => path === href || path.startsWith(`${href}/`);
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
+    <header lang={lang} className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur" onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
       <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
         <Logo />
-        <nav className="hidden flex-1 gap-5 text-sm text-muted md:flex">
-          <Link href="/doctors" className="hover:text-navy">Find doctors</Link>
-          <Link href="/hospitals" className="hover:text-navy">Hospitals abroad</Link>
-          <Link href="/treatments" className="hover:text-navy">Treatments</Link>
-          <Link href="/insurance" className="hover:text-navy">Insurance & financing</Link>
-          <Link href="/partners" className="hover:text-navy">Partners</Link>
+        <nav aria-label={t.menu} className="hidden flex-1 gap-5 whitespace-nowrap text-sm text-muted xl:flex">
+          {links.map(([href, label]) => <Link key={href} href={href} aria-current={on(href) ? 'page' : undefined} className={on(href) ? 'font-medium text-teal' : 'hover:text-navy'}>{label}</Link>)}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <LangSwitch />
           {me ? (
-            <Link href="/app" className="rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white">My dashboard</Link>
+            <Link href="/app" className="hidden whitespace-nowrap rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white sm:block">{t.dashboard}</Link>
           ) : (
             <>
-              <Link href="/login" className="rounded-xl px-2 py-2 text-sm font-medium text-navy hover:bg-soft sm:px-4">Sign in</Link>
-              <Link href="/register" className="hidden rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white sm:block">Get started</Link>
+              <Link href="/login" className="hidden whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium text-navy hover:bg-soft sm:block">{t.signIn}</Link>
+              <Link href="/register" className="hidden whitespace-nowrap rounded-xl bg-teal px-4 py-2 text-sm font-medium text-white sm:block">{t.start}</Link>
             </>
           )}
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="public-menu" aria-label={open ? t.close : t.menu} className="flex h-11 w-11 items-center justify-center rounded-xl text-navy hover:bg-soft xl:hidden">{open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
         </div>
       </div>
+      {open && (
+        <nav id="public-menu" aria-label={t.menu} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-auto border-b border-line bg-white px-4 pb-4 pt-2 shadow-xl xl:hidden">
+          {links.map(([href, label]) => <Link key={href} href={href} aria-current={on(href) ? 'page' : undefined} className={`flex min-h-12 items-center border-b border-line/60 text-base ${on(href) ? 'font-medium text-teal' : 'text-navy'}`}>{label}</Link>)}
+          <div className="mt-4 flex gap-2 sm:hidden">
+            {me ? <Link href="/app" className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-teal text-sm font-medium text-white">{t.dashboard}</Link> : <>
+              <Link href="/login" className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-line text-sm font-medium text-navy">{t.signIn}</Link>
+              <Link href="/register" className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-teal text-sm font-medium text-white">{t.start}</Link>
+            </>}
+          </div>
+        </nav>
+      )}
     </header>
   );
 }
@@ -213,6 +229,7 @@ export function Footer() {
           <div className="font-medium text-white">Patients</div>
           <Link href="/doctors" className="block">Find a doctor</Link>
           <Link href="/hospitals" className="block">Treatment abroad</Link>
+          <Link href="/companions" className="block">For companions</Link>
           <Link href="/insurance" className="block">Insurance & financing</Link>
         </div>
         <div className="space-y-1">

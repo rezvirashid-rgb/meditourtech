@@ -7,3 +7,4 @@ export * from './events';
 export * from './ai';
 export * from './prescribing';
 export * from './journey';
+export * from './packages';
