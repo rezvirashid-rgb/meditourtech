@@ -23,7 +23,6 @@ export default function Home() {
       <PublicNav />
 
       <GardenWalk
-        count={3}
         entrance={
           <div className="mx-auto w-full max-w-7xl px-4 text-white">
             <div className="max-w-xl">
@@ -31,7 +30,7 @@ export default function Home() {
               <div role="group" aria-label={t.whoLabel} className="mt-6 inline-flex max-w-full gap-1 rounded-2xl bg-white/15 p-1 backdrop-blur">
                 {(['patient', 'companion'] as const).map((w) => (
                   <button key={w} type="button" onClick={() => setWho(w)} aria-pressed={who === w} className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-2.5 text-left text-[13px] font-medium leading-tight transition sm:px-4 sm:text-sm ${who === w ? 'bg-white text-navy' : 'text-white hover:bg-white/10'}`}>
-                    <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${w === 'patient' ? 'bg-coral' : 'bg-turquoise'}`} />{t[w]}
+                    {t[w]}
                   </button>
                 ))}
               </div>

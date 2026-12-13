@@ -1,12 +1,12 @@
 import {
-  BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CustomBlending, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry,
-  Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3, WebGLRenderer, type IUniform,
+  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CustomBlending, CylinderGeometry, DoubleSide, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry,
+  Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer, type IUniform,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * The healing garden. Every shape is generated here, so there are no model or texture downloads.
- * Plants ahead of the travellers are buds in the mist; they grow and open as the travellers arrive.
+ * Plants ahead are buds in the mist; they grow and open as the visitor arrives.
  * Travel is along -z. "Stop" 0 is the entrance, 1..7 are the journey stages.
  */
 export interface Garden {
@@ -24,8 +24,14 @@ export interface GardenOptions { low: boolean; /** keep full quality even when s
 // ── layout ────────────────────────────────────────────────────────────────
 const PLACE_Z = [-3, -17, -40, -64, -88, -112, -136, -160];
 const CAM_BACK = 11;
+const PAVILION_Z = -114;
 const pathX = (z: number) => Math.sin(z * 0.052) * 3.6 + Math.sin(z * 0.021 + 1) * 2 - 1.68;
 const POND = { x: pathX(-40), z: -41, r: 7.2 };
+
+const STREAM = { z: -90, half: 3.4 };
+/** the path lifts over the stream */
+const bridgeY = (z: number) => { const t = (z - STREAM.z) / 6.6; return Math.abs(t) >= 1 ? 0 : 1.15 * Math.pow(Math.cos((t * Math.PI) / 2), 1.5); };
+const streamOff = (x: number, z: number) => Math.abs(z - STREAM.z + Math.sin(x * 0.16) * 1.3 - Math.sin(pathX(STREAM.z) * 0.16) * 1.3);
 
 function rng(seed: number) {
   return () => {
@@ -44,7 +50,10 @@ function groundY(x: number, z: number) {
   const hills = (Math.sin(x * 0.19 + z * 0.07) + Math.sin(z * 0.16 - x * 0.08) * 0.7 + 1.4) * 0.95;
   const y = hills * smooth(2.4, 13, off);
   const pond = Math.hypot(x - POND.x, z - POND.z);
-  return y * smooth(POND.r, POND.r + 5, pond) - 0.9 * (1 - smooth(POND.r - 1.6, POND.r + 0.5, pond));
+  const so = streamOff(x, z);
+  const lift = smooth(POND.r, POND.r + 5, pond) * smooth(STREAM.half - 0.8, STREAM.half + 3.5, so)
+    * smooth(6, 9.5, Math.hypot(x - pathX(PAVILION_Z), z - PAVILION_Z));
+  return y * lift - 0.9 * (1 - smooth(POND.r - 1.6, POND.r + 0.5, pond)) - 1.2 * (1 - smooth(STREAM.half - 1.6, STREAM.half + 0.6, so));
 }
 
 // ── light over the day, one entry per stop ────────────────────────────────
@@ -161,6 +170,7 @@ const WATER_FRAG = /* glsl */ `
     float fres = pow(1. - max(dot(n, v), 0.), 2.2);
     vec3 refl = mix(uTop, uHorizon, .35 + .5 * fres);
     vec3 c = mix(vec3(.03, .20, .22) * (.6 + uLight * .8), refl, .28 + .6 * fres);
+    c = mix(c, vec3(.16, .56, .56) * (.45 + uLight * .7), .42);
     vec3 h = normalize(v + uSunDir);
     c += uSun * pow(max(dot(n, h), 0.), 160.) * 1.2;
     float near = smoothstep(-12., 4., vW.z - uFront);
@@ -304,7 +314,7 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
     m.renderOrder = 2;
     return c;
   };
-  ribbon(Array.from({ length: 48 }, (_, i) => new Vector3(pathX(10 - i * 4), 0.05, 10 - i * 4)), 0.95, 1);
+  ribbon(Array.from({ length: 96 }, (_, i) => { const z = 10 - i * 2; return new Vector3(pathX(z), 0.05 + bridgeY(z), z); }), 0.95, 1);
 
   // scatter helper: positions beside the path, denser close to it
   const scatter = (n: number, min: number, spread: number, zFrom = 8, zTo = -180) => {
@@ -314,7 +324,7 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
       const z = zFrom + (zTo - zFrom) * rand();
       const side = rand() < 0.5 ? -1 : 1;
       const x = pathX(z) + side * (min + Math.pow(rand(), 1.7) * spread);
-      if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4) continue;
+      if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.4 || streamOff(x, z) < STREAM.half + 0.3 || Math.hypot(x - pathX(PAVILION_Z), z - PAVILION_Z) < 6.2) continue;
       out.push(new Vector3(x, groundY(x, z) - 0.04, z));
     }
     return out;
@@ -439,25 +449,117 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
   plantAll(dome, plantMat({ a: '#2FA39A', b: '#EFFFFA', rim: 0.8, glow: 0.3, min: 0.6, ahead: 16 }), domeAt, () => 1.35);
   domeAt.forEach((p) => halo.push({ p: new Vector3(p.x, p.y + 1.5, p.z), s: 3.4, c: '#FFB08F' }));
 
-  // The bloom that greets you at the entrance
-  const bloom = new Group();
-  const petalMat = [plantMat({ a: '#0B5557', b: '#1E9C93', rim: 0.95, rimCol: '#9FF5E6', glow: 0.3, min: 1 }), plantMat({ a: '#1F8A82', b: '#8CEBDB', rim: 0.9, rimCol: '#D8FFF7', glow: 0.3, min: 1 })];
-  const bigPetals = [0, 1, 2, 3].map((i) => {
-    const hinge = new Group();
-    hinge.rotation.y = (i * Math.PI) / 2;
-    const tilt = new Group();
-    hinge.add(tilt);
-    const g = petal(2.35, 0.72, 0.16, low ? 14 : 24, 8, 0);
-    add(g, petalMat[i % 2], tilt);
-    bloom.add(hinge);
-    return tilt;
-  });
-  add(tag(new SphereGeometry(0.34, 24, 16), () => 1), plantMat({ a: '#F2765E', b: '#FF8A70', rim: 0.6, rimCol: '#FFE0D2', glow: 0.55, min: 1 }), bloom);
-  bloom.position.set(pathX(PLACE_Z[0]), 2.75, PLACE_Z[0]);
-  bloom.rotation.set(Math.PI / 2 - 0.12, 0, 0);
-  scene.add(bloom);
+  // Place 4: a bridge over the stream, laid one plank at a time
+  const sg = new PlaneGeometry(70, 11, 70, 10).rotateX(-Math.PI / 2);
+  const sp = sg.getAttribute('position');
+  const suv = new Float32Array(sp.count * 2);
+  for (let i = 0; i < sp.count; i++) {
+    const x = sp.getX(i) + pathX(STREAM.z), dz = sp.getZ(i);
+    suv[i * 2 + 1] = dz / 5.5;
+    sp.setXYZ(i, x, 0, STREAM.z + dz - Math.sin(x * 0.16) * 1.3 + Math.sin(pathX(STREAM.z) * 0.16) * 1.3);
+  }
+  sg.setAttribute('aUv', new BufferAttribute(suv, 2));
+  const stream = add(sg, water.material as ShaderMaterial);
+  stream.position.y = -0.42;
+  stream.renderOrder = 1;
+  const planks = 25, plankMat = plantMat({ a: '#E9D3BE', b: '#FFF3E4', rim: 0.2, rimCol: '#FFD2C6', glow: 0.08, min: 0.04, ahead: 11 });
+  const plankMesh = new InstancedMesh(keep(tag(new BoxGeometry(2.5, 0.09, 0.4), (p) => p.x * 0.3 + 0.5)), plankMat, planks);
+  const e = new Euler();
+  for (let i = 0; i < planks; i++) {
+    const z = STREAM.z + 6 - i * 0.5;
+    const slope = (bridgeY(z - 0.2) - bridgeY(z + 0.2)) / 0.4, turn = Math.atan2(pathX(z - 0.5) - pathX(z + 0.5), 1);
+    plankMesh.setMatrixAt(i, m4.compose(new Vector3(pathX(z), bridgeY(z) - 0.04, z), q.setFromEuler(e.set(Math.atan(slope), -turn, 0)), sc.set(1, 1, 1)));
+  }
+  plankMesh.frustumCulled = false;
+  scene.add(keep(plankMesh));
+  const railMat = plantMat({ a: '#5FC4B6', b: '#E9FFFA', rim: 0.6, glow: 0.35, min: 1 });
+  for (const side of [-1, 1]) {
+    for (const h of [0.95, 0.52]) {
+      add(tag(new TubeGeometry(new CatmullRomCurve3(Array.from({ length: 15 }, (_, i) => { const z = STREAM.z + 6.6 - i * 0.943; return new Vector3(pathX(z) + side * 1.3, bridgeY(z) * 1.12 + h * Math.sin((Math.PI * (i + 1.2)) / 16.4), z); })), 48, h > 0.6 ? 0.045 : 0.022, 6), (p) => p.y / 2), railMat);
+    }
+    for (let i = 0; i < 5; i++) halo.push({ p: new Vector3(pathX(STREAM.z + 5 - i * 2.5) + side * 1.3, bridgeY(STREAM.z + 5 - i * 2.5) + 1.02, STREAM.z + 5 - i * 2.5), s: 0.9, c: '#FFB08F' });
+  }
 
-  // the two travellers: coral is the patient, mint is the person beside them
+  // Place 5: a glass pavilion the path runs through
+  const px = pathX(PAVILION_Z);
+  const shell = Array.from({ length: 15 }, (_, i) => { const u = i / 14; return new Vector2(5.4 * Math.pow(Math.cos((u * Math.PI) / 2), 0.8) * (1 + 0.16 * Math.sin(u * Math.PI)) + 0.001, 6.6 * u); });
+  const glass = add(tag(new LatheGeometry(shell, low ? 24 : 40), (p) => p.y / 6.6), plantMat({ a: '#BFF3E9', b: '#FFFFFF', rim: 0.7, rimCol: '#FFFFFF', glow: 0.1, alpha: 0.2, min: 1 }));
+  glass.position.set(px, 0, PAVILION_Z);
+  glass.renderOrder = 4;
+  const ribs = mergeGeometries(Array.from({ length: 12 }, (_, i) => tag(new TubeGeometry(new CatmullRomCurve3(shell.map((p) => new Vector3(p.x, p.y, 0))), 32, 0.05, 6), (p) => p.y / 6.6).rotateY(((i + 0.5) / 12) * Math.PI * 2)));
+  const hoop = (y: number, rad: number) => tag(new TorusGeometry(rad, 0.045, 6, 64).rotateX(Math.PI / 2).translate(0, y, 0), () => 0.6);
+  const frameGeo = mergeGeometries([ribs, hoop(0.05, 5.4), hoop(shell[5].y, shell[5].x), hoop(shell[10].y, shell[10].x)]);
+  add(frameGeo, plantMat({ a: '#2FA39A', b: '#E9FFFA', rim: 0.6, glow: 0.3, min: 1 })).position.set(px, 0, PAVILION_Z);
+  add(tag(new CircleGeometry(5.3, 48).rotateX(-Math.PI / 2), (p) => 1 - Math.hypot(p.x, p.z) / 5.3), plantMat({ a: '#CFEFE6', b: '#FFFFFF', rim: 0, min: 1 })).position.set(px, 0.02, PAVILION_Z);
+  const hang = Array.from({ length: 9 }, (_, i) => new Vector3(px + Math.cos(i * 2.4) * (0.5 + i * 0.24), 3.1 + ((i * 5) % 9) * 0.22, PAVILION_Z + Math.sin(i * 2.4) * (0.5 + i * 0.24)));
+  plantAll(tag(leafSolid(0.62, 0.2), (p) => p.y / 0.62), plantMat({ a: '#FFC9A8', b: '#FFF3E2', rim: 0.6, rimCol: '#F2765E', glow: 0.7, sway: 0.06, min: 0.3, ahead: 14 }), hang, () => 1);
+  hang.forEach((p) => halo.push({ p: new Vector3(p.x, p.y + 0.3, p.z), s: 1.2, c: '#FFB08F' }));
+  const beds = Array.from({ length: low ? 26 : 60 }, (_, i) => { const a = i * 2.4, rad = 3.3 + rand() * 1.4; return new Vector3(px + Math.cos(a) * rad, 0.02, PAVILION_Z + Math.sin(a) * rad); }).filter((p) => Math.abs(p.x - pathX(p.z)) > 1.5);
+  plantAll(flower(0.8, 0.34, 0.13, 0.42), plantMat({ a: '#1F7A62', b: '#FFFFFF', rim: 0.2, glow: 0.2, sway: 0.05, min: 0.3, ahead: 14 }), beds, () => 0.8 + rand() * 0.6, bloomTints);
+
+  // Place 6: a shaded grove with a bench wide enough for two
+  const grove = PLACE_Z[6];
+  const shade: Vector3[] = [];
+  for (let i = 0; i < 9; i++) for (const side of [-1, 1]) {
+    const z = grove + 5 - i * 2.6, x = pathX(z) + side * (4.3 + rand() * 1.6);
+    if (side === 1 && Math.abs(z - grove + 1) < 2) continue;
+    shade.push(new Vector3(x, groundY(x, z) - 0.05, z));
+  }
+  plantAll(round, plantMat({ a: '#14564C', b: '#74CDAE', rim: 0.4, sway: 0.1, min: 0.6, ahead: 18 }), shade, () => 1.45 + rand() * 0.5, ['#FFFFFF', '#CFF5E6', '#BDEBD5']);
+  const bench = new Group();
+  const wood = plantMat({ a: '#D9B99C', b: '#FFEBD6', rim: 0.2, rimCol: '#FFD2C6', glow: 0.05, min: 1 });
+  for (let i = 0; i < 4; i++) add(tag(new BoxGeometry(2.3, 0.06, 0.13).translate(0, 0.52, -0.24 + i * 0.16), () => 0.7), wood, bench);
+  for (let i = 0; i < 2; i++) add(tag(new BoxGeometry(2.3, 0.13, 0.05).rotateX(-0.2).translate(0, 0.82 + i * 0.2, -0.36 - i * 0.04), () => 0.7), wood, bench);
+  for (const x of [-0.95, 0.95]) add(tag(new TubeGeometry(new CatmullRomCurve3([new Vector3(x, 0, 0.28), new Vector3(x, 0.5, 0.26), new Vector3(x, 0.5, -0.28), new Vector3(x, 1.08, -0.42)]), 14, 0.035, 6), () => 0), plantMat({ a: '#2C8A80', b: '#2C8A80', rim: 0.3, min: 1 }), bench);
+  const bz = grove - 1, bx = pathX(bz) + 2.4;
+  bench.position.set(bx, groundY(bx, bz), bz);
+  bench.rotation.y = -0.75;
+  scene.add(bench);
+  const beam = plantMat({ a: '#FFF6DF', b: '#FFFFFF', rim: 0, glow: 0.5, alpha: 0.07, min: 1 });
+  for (let i = 0; i < 6; i++) {
+    const z = grove + 3 - i * 3.1, shaft = add(tag(new CylinderGeometry(0.25, 1.25, 9, 14, 1, true), () => 1), beam);
+    shaft.position.set(pathX(z) + (i % 2 ? 1.7 : -1.9), 4, z);
+    shaft.rotation.z = 0.32;
+    shaft.renderOrder = 5;
+  }
+
+  // Place 7: a sunlit clearing, thick with open flowers
+  const clearing = PLACE_Z[7], ring: Vector3[] = [];
+  for (let i = 0; i < 760 * k; i++) {
+    const a = rand() * Math.PI * 2, rad = 1.6 + Math.sqrt(rand()) * 11;
+    const x = pathX(clearing) + Math.cos(a) * rad, z = clearing - 2 + Math.sin(a) * rad;
+    if (Math.abs(x - pathX(z)) > 1.25) ring.push(new Vector3(x, groundY(x, z) - 0.04, z));
+  }
+  plantAll(flower(0.66, 0.32, 0.13, 0.36), plantMat({ a: '#2C8A6C', b: '#FFFFFF', rim: 0.2, glow: 0.22, sway: 0.1, min: 0.3, ahead: 12 }), ring, () => 0.75 + rand() * 0.75, bloomTints);
+
+  // The brand bloom: it greets you at the entrance, and stands fully open at the end
+  const petalMat = [plantMat({ a: '#0B5557', b: '#1E9C93', rim: 0.95, rimCol: '#9FF5E6', glow: 0.3, min: 1 }), plantMat({ a: '#1F8A82', b: '#8CEBDB', rim: 0.9, rimCol: '#D8FFF7', glow: 0.3, min: 1 })];
+  const coreMat = plantMat({ a: '#F2765E', b: '#FF8A70', rim: 0.6, rimCol: '#FFE0D2', glow: 0.55, min: 1 });
+  const makeBloom = (z: number, y: number, size: number) => {
+    const g = new Group();
+    const petals = [0, 1, 2, 3].map((i) => {
+      const hinge = new Group(), tilt = new Group();
+      hinge.rotation.y = (i * Math.PI) / 2;
+      hinge.add(tilt);
+      add(petal(2.35, 0.72, 0.16, low ? 14 : 24, 8, 0), petalMat[i % 2], tilt);
+      g.add(hinge);
+      return tilt;
+    });
+    add(tag(new SphereGeometry(0.34, 24, 16), () => 1), coreMat, g);
+    g.position.set(pathX(z), y, z);
+    g.rotation.x = Math.PI / 2 - 0.12;
+    g.scale.setScalar(size);
+    scene.add(g);
+    return (open: number, t: number) => {
+      petals.forEach((p) => { p.rotation.z = (1 - open) * 1.25; });
+      g.rotation.y = t * 0.06;
+      g.position.y = y + Math.sin(t * 0.5) * 0.08;
+    };
+  };
+  const firstBloom = makeBloom(PLACE_Z[0], 2.75, 1), lastBloom = makeBloom(clearing - 6, 4.1, 1.7);
+  halo.push({ p: new Vector3(pathX(PLACE_Z[0]), 2.75, PLACE_Z[0] - 0.6), s: 7.5, c: '#1B6F6A' }, { p: new Vector3(pathX(PLACE_Z[0]), 2.75, PLACE_Z[0] + 0.3), s: 1.5, c: '#7A3A2E' }, { p: new Vector3(pathX(clearing - 6), 4.1, clearing - 7), s: 7.5, c: '#FFF0CF' });
+
+  // soft lights and pollen
   const haloMat = (vert: string, extra: Record<string, IUniform> = {}) => keep(new ShaderMaterial({ vertexShader: vert, fragmentShader: GLOW_FRAG, uniforms: { ...U, ...extra }, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }));
   const points = (n: number, fill: (i: number) => { p: Vector3; s?: number; c?: Color }, mat: ShaderMaterial) => {
     const pos = new Float32Array(n * 3), size = new Float32Array(n), cols = new Float32Array(n * 3), ph = new Float32Array(n);
@@ -479,19 +581,8 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
     scene.add(o);
     return o;
   };
-  halo.push({ p: new Vector3(bloom.position.x, 2.75, bloom.position.z - 0.6), s: 7.5, c: '#1B6F6A' }, { p: new Vector3(bloom.position.x, 2.75, bloom.position.z + 0.3), s: 1.5, c: '#7A3A2E' });
   points(halo.length, (i) => ({ p: halo[i].p, s: halo[i].s, c: new Color(halo[i].c).multiplyScalar(0.62) }), haloMat(HALO_VERT, { uAhead: { value: 7 } }));
   points(low ? 130 : 380, () => ({ p: new Vector3((rand() - 0.5) * 24, 0.3 + rand() * 5.5, -rand() * 34) }), haloMat(POLLEN_VERT));
-  const TRAIL = 16;
-  const cCoral = new Color('#FF7F66'), cMint = new Color('#7DF5E1');
-  const trail = points(TRAIL * 2, (i) => {
-    const f = 1 - (i % TRAIL) / TRAIL;
-    return { p: new Vector3(), s: i % TRAIL === 0 ? 1.15 : 0.42 * f, c: (i < TRAIL ? cCoral : cMint).clone().multiplyScalar(i % TRAIL === 0 ? 0.8 : f * 0.4) };
-  }, haloMat(HALO_VERT, { uAhead: { value: 999 } }));
-  trail.geometry.getAttribute('aPhase').array.fill(0);
-  const coreGeo = new SphereGeometry(0.085, 16, 12);
-  const cores = (['#FF8A70', '#A5FFF0'] as const).map((c) => add(tag(coreGeo.clone(), () => 1), plantMat({ a: c, b: c, rim: 0.25, rimCol: '#FFFFFF', glow: 0.7, min: 1 })));
-
   // ── animation ───────────────────────────────────────────────────────────
   let stop = 0, cur = 0, paused = false, visible = true, raf = 0, last = 0, born = 0, ready = false, disposed = false;
   const focus = new Vector2(), focusCur = new Vector2();
@@ -511,11 +602,6 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
     U.uScale.value = (H * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
     kick();
   };
-  const traveller = (which: 0 | 1, z: number, t: number, out: Vector3) => {
-    const a = t * 0.75 + z * 0.22 + which * Math.PI;
-    return out.set(pathX(z) + Math.cos(a) * 0.42, 1.02 + Math.sin(a * 1.3) * 0.16 + which * 0.1, z + Math.sin(a) * 0.28);
-  };
-
   // slow-device watch: first lower the resolution, then hand over to the still garden
   let slowFrames = 0, frames = 0;
   const watch = (dt: number) => {
@@ -531,7 +617,6 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
     } else opts.onTooSlow?.();
   };
 
-  const v = new Vector3();
   const frame = (now: number) => {
     raf = 0;
     if (disposed || !visible) return;
@@ -558,7 +643,7 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
     const z = camZ(cur), front = z - 6.2;
     U.uFront.value = front;
     U.uCamZ.value = z;
-    camera.position.set(pathX(z) * 0.9 + Math.sin(t * 0.21) * 0.12, 2.2 + Math.sin(t * 0.33) * 0.06, z);
+    camera.position.set(pathX(z) * 0.9 + Math.sin(t * 0.21) * 0.12, 2.2 + bridgeY(z) * 0.9 + Math.sin(t * 0.33) * 0.06, z);
     look.set(pathX(z - 12), 2.05, z - 12);
     camera.lookAt(look);
     camera.setViewOffset(W, H, -focusCur.x * W * 0.5, focusCur.y * H * 0.5, W, H);
@@ -566,19 +651,8 @@ export function createGarden(canvas: HTMLCanvasElement, opts: GardenOptions): Ga
     sky.position.copy(camera.position);
 
     const open = smooth(0.2, 3.4, born) * (0.94 + Math.sin(t * 0.6) * 0.06);
-    bigPetals.forEach((p) => { p.rotation.z = (1 - open) * 1.25; });
-    bloom.rotation.y = t * 0.06;
-    bloom.position.y = 2.75 + Math.sin(t * 0.5) * 0.08;
-
-    const pos = trail.geometry.getAttribute('position') as BufferAttribute;
-    for (const w of [0, 1] as const) {
-      for (let j = 0; j < TRAIL; j++) {
-        traveller(w, front + j * 0.17, t - j * 0.05, v);
-        pos.setXYZ(w * TRAIL + j, v.x, v.y, v.z);
-        if (j === 0) cores[w].position.copy(v);
-      }
-    }
-    pos.needsUpdate = true;
+    firstBloom(open, t);
+    lastBloom(0.25 + 0.75 * smooth(5.5, 6.9, cur), t);
 
     renderer.render(scene, camera);
     if (!ready) { ready = true; opts.onReady?.(); }

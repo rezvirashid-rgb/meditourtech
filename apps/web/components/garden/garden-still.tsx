@@ -27,7 +27,6 @@ export function GardenStill({ stop, side = 0 }: { stop: number; side?: -1 | 0 | 
             <circle r="5" fill="#F2765E" />
           </g>
         ))}
-        <circle cx="706" cy="560" r="9" fill="#FF8A70" /><circle cx="736" cy="548" r="9" fill="#A5FFF0" />
       </svg>
     </div>
   );
