@@ -2,18 +2,41 @@
 import Link from 'next/link';
 import { CalendarDays, FileText, HeartPulse, Plane, Search, UserRound } from 'lucide-react';
 import { Card, Empty, LinkButton, PageHeader, Stat, StatusChip, fmtDate } from '@/components/ui';
+import { JourneyBar, NextStep, positionOf } from '@/components/journey-bar';
 import { useApi, useSession } from '@/lib/hooks';
+import { hasInvite } from '@/lib/pending-invite';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 export default function PatientHome() {
   const { me } = useSession();
+  const router = useRouter();
+  useEffect(() => { if (hasInvite()) router.replace('/invite'); }, [router]);
   const appts = useApi<any[]>('/appointments/mine');
   const cases = useApi<any[]>('/cases');
   const records = useApi<any[]>('/patients/me/records');
   const rx = useApi<any[]>('/prescriptions/mine');
+  const mine = useApi<any[]>('/companion/mine');
+  const live = (cases.data ?? []).find((c) => !['closed', 'cancelled'].includes(c.status));
+  const full = useApi<any>(live ? `/cases/${live.id}` : null);
+  const pos = full.data ? positionOf(full.data.status, full.data.events) : null;
   const upcoming = (appts.data ?? []).filter((a) => new Date(a.scheduledAt) > new Date(Date.now() - 3600_000) && !['cancelled', 'completed', 'no_show'].includes(a.status)).reverse();
   return (
     <>
       <PageHeader title={`Hello, ${me?.fullName.split(' ')[0]}`} subtitle="Your health, appointments and treatment plans in one place." actions={<LinkButton href="/doctors"><Search className="h-4 w-4" />Find a doctor</LinkButton>} />
+      {live && pos && (
+        <Card title={<span>Your journey · <Link className="text-teal" href={`/app/cases/${live.id}`}>{live.title}</Link></span>} className="mb-6">
+          <JourneyBar index={pos.index} paused={pos.paused} />
+          <div className="mt-4"><NextStep index={pos.index} /></div>
+        </Card>
+      )}
+      {!!mine.data?.length && (
+        <Card title="Journeys you are following" className="mb-6">
+          <div className="grid gap-2 md:grid-cols-2">
+            {mine.data.map((m) => <Link key={m.id} href={`/app/companion?id=${m.id}`} className="rounded-xl border border-line p-3 text-sm hover:border-teal"><b>{m.patientFirstName}</b> <span className="text-muted">· step {m.stageIndex + 1} of 7</span></Link>)}
+          </div>
+        </Card>
+      )}
       <div className="grid gap-4 md:grid-cols-4">
         <Stat label="Upcoming visits" value={upcoming.length} />
         <Stat label="Health records" value={records.data?.length ?? '—'} />

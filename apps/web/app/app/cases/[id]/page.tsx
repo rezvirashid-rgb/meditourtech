@@ -4,6 +4,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Award, Bot, CheckCircle2, MessageSquare, Trophy } from 'lucide-react';
 import { ReviewBar } from '@/components/clinical';
+import { CompanionsCard } from '@/components/companions-card';
+import { JourneyBar, positionOf } from '@/components/journey-bar';
 import { PayButton } from '@/components/pay';
 import { AiNotice, Alert, Badge, Button, Card, Empty, Loading, PageHeader, Select, StatusChip, Textarea, Timeline, fmtDate, fmtDay } from '@/components/ui';
 import { api, money } from '@/lib/api';
@@ -46,6 +48,7 @@ export default function CaseDetail() {
         }
       />
       <Alert tone="error">{a.error}</Alert>
+      {isOwner && (() => { const p = positionOf(x.status, x.events); return <Card className="mb-6"><JourneyBar index={p.index} paused={p.paused} /></Card>; })()}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card title="Overview">
@@ -75,6 +78,7 @@ export default function CaseDetail() {
 
         <div className="space-y-6">
           {isOwner && <ShareConsent c={x} reload={c.reload} />}
+          {isOwner && <CompanionsCard caseId={x.id} />}
           <Card title="Timeline">
             <Timeline items={[...x.events].reverse()} />
             <form className="mt-4 space-y-2" onSubmit={(e) => { e.preventDefault(); a.run(async () => { await api.post(`/cases/${x.id}/notes`, { message: note }); setNote(''); c.reload(); }); }}>

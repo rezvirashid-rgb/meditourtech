@@ -23,6 +23,7 @@ const NAV: Record<Me['portal'], Item[]> = {
     { href: '/app/patient/prescriptions', label: 'Prescriptions', icon: Pill },
     { href: '/app/patient/tests', label: 'Diagnostic tests', icon: FlaskConical },
     { href: '/app/cases', label: 'Treatment abroad', icon: Plane },
+    { href: '/app/companion', label: 'Journeys I follow', icon: Users },
     { href: '/app/patient/insurance', label: 'Insurance', icon: Umbrella },
     { href: '/app/patient/financing', label: 'Financing', icon: Landmark },
     { href: '/app/patient/payments', label: 'Payments', icon: Receipt },
