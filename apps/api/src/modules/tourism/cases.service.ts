@@ -265,5 +265,8 @@ export class CasesService {
     const patient = await this.prisma.patientProfile.findUnique({ where: { id: c.patientId }, select: { userId: true } });
     const ids = [patient?.userId, c.caseManagerId, c.agentUserId].filter((x): x is string => !!x && x !== exceptUserId);
     await this.notifications.notifyMany([...new Set(ids)], { type: 'case_update', title, body, link: `/app/cases/${c.id}` });
+    // companions only ever get a neutral message: the text above can hold medical notes
+    const companions = await this.prisma.caseCompanion.findMany({ where: { caseId: c.id, status: 'active', userId: { not: null } }, select: { userId: true } });
+    await this.notifications.notifyMany(companions.map((x) => x.userId as string).filter((x) => x !== exceptUserId), { type: 'companion_update', title: 'There is an update on the journey', body: 'Open the app to see the next step.', link: '/app/companion' });
   }
 }

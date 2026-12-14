@@ -635,6 +635,7 @@ model MedicalTourismCase {
   documents       CaseDocument[]
   quotations      Quotation[]
   booking         TreatmentBooking?
+  companions      CaseCompanion[]
 
   @@index([status])
   @@index([agencyOrgId])
@@ -1262,4 +1263,46 @@ model DoctorAssistant {
 
   @@unique([doctorId, userId])
   @@index([userId])
+}
+
+
+/// A family member or friend the patient invited to follow one case. Kept apart from
+/// Consent and CasesService.access() on purpose: it only ever opens what CompanionService serves.
+model CaseCompanion {
+  id             String    @id @default(cuid())
+  caseId         String
+  /// set when the invitation is accepted
+  userId         String?
+  name           String
+  relation       String
+  /// sha256 of the single-use invite token; cleared once accepted
+  tokenHash      String?   @unique
+  tokenExpiresAt DateTime?
+  /// invited | active | revoked
+  status         String    @default("invited")
+  canSeeCosts     Boolean  @default(false)
+  canSeeDocuments Boolean  @default(false)
+  invitedById    String
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  case           MedicalTourismCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  tasks          CompanionTask[]
+
+  @@index([caseId])
+  @@index([userId])
+}
+
+model CompanionTask {
+  id          String   @id @default(cuid())
+  companionId String
+  /// passport | visa | flight | stay | emergency_contact
+  type        String
+  /// todo | in_progress | done
+  status      String   @default("todo")
+  dueDate     DateTime?
+  updatedAt   DateTime @updatedAt
+  companion   CaseCompanion @relation(fields: [companionId], references: [id], onDelete: Cascade)
+
+  @@unique([companionId, type])
 }

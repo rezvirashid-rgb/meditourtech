@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Module, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CaseStatus, DESTINATIONS } from '@medtour/shared';
@@ -9,6 +10,7 @@ import { HospitalsService } from './hospitals.service';
 import { CasesService } from './cases.service';
 import { QuotationsService } from './quotations.service';
 import { CoordinatorService } from './coordinator.service';
+import { CompanionsService } from './companions.service';
 
 const HospitalSearch = z.object({ q: z.string().optional(), country: z.string().optional(), specialty: z.string().optional(), accreditation: z.string().optional(), treatment: z.string().optional() });
 const HospitalPatch = z.object({
@@ -210,10 +212,69 @@ class TourismController {
   }
 }
 
+const InviteCompanion = z.object({ name: z.string().trim().min(1).max(80), relation: z.string().trim().min(1).max(40), canSeeCosts: z.boolean().optional(), canSeeDocuments: z.boolean().optional() });
+const CompanionPerms = z.object({ canSeeCosts: z.boolean().optional(), canSeeDocuments: z.boolean().optional() });
+
+/** Invitations are the patient's; everything under /companion/* is the invited person's own view. */
+@ApiTags('companions')
+@ApiBearerAuth()
+@Controller()
+export class CompanionsController {
+  constructor(private svc: CompanionsService) {}
+
+  @Post('cases/:id/companions')
+  invite(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodPipe(InviteCompanion)) b: z.infer<typeof InviteCompanion>) {
+    return this.svc.invite(u, id, b);
+  }
+
+  @Get('cases/:id/companions')
+  list(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.svc.list(u, id);
+  }
+
+  @Patch('cases/:id/companions/:cid')
+  update(@CurrentUser() u: AuthUser, @Param('id') id: string, @Param('cid') cid: string, @Body(new ZodPipe(CompanionPerms)) b: z.infer<typeof CompanionPerms>) {
+    return this.svc.update(u, id, cid, b);
+  }
+
+  @Delete('cases/:id/companions/:cid')
+  revoke(@CurrentUser() u: AuthUser, @Param('id') id: string, @Param('cid') cid: string) {
+    return this.svc.revoke(u, id, cid);
+  }
+
+  @Post('companion/accept')
+  accept(@CurrentUser() u: AuthUser, @Body(new ZodPipe(z.object({ token: z.string().min(20).max(100) }))) b: { token: string }) {
+    return this.svc.accept(u, b.token);
+  }
+
+  @Get('companion/mine')
+  mine(@CurrentUser() u: AuthUser) {
+    return this.svc.mine(u);
+  }
+
+  @Get('companion/:cid')
+  view(@CurrentUser() u: AuthUser, @Param('cid') cid: string) {
+    return this.svc.view(u, cid);
+  }
+
+  @Patch('companion/:cid/tasks/:type')
+  task(@CurrentUser() u: AuthUser, @Param('cid') cid: string, @Param('type') type: string, @Body(new ZodPipe(z.object({ status: z.enum(['todo', 'in_progress', 'done']) }))) b: { status: string }) {
+    return this.svc.setTask(u, cid, type, b.status);
+  }
+
+  @Get('companion/:cid/documents/:recordId/file')
+  async file(@CurrentUser() u: AuthUser, @Param('cid') cid: string, @Param('recordId') rid: string, @Res() res: Response) {
+    const f = await this.svc.downloadDocument(u, cid, rid);
+    res.setHeader('Content-Type', f.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${f.fileName}"`);
+    res.send(f.buffer);
+  }
+}
+
 @Module({
   imports: [AiModule],
-  controllers: [TourismController],
-  providers: [HospitalsService, CasesService, QuotationsService, CoordinatorService],
+  controllers: [TourismController, CompanionsController],
+  providers: [HospitalsService, CasesService, QuotationsService, CoordinatorService, CompanionsService],
   exports: [CasesService, HospitalsService],
 })
 export class TourismModule {}
